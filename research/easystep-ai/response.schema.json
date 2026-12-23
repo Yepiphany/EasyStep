@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "EasyStep v1 单次意图分类",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["intent"],
+  "properties": {
+    "intent": {
+      "enum": [
+        "show_item", "show_self", "restore", "stay_off", "privacy_unclear",
+        "call_status", "mute_effect", "sound_status", "what_changed",
+        "continue_task", "unclear", "outside"
+      ]
+    }
+  }
+}
