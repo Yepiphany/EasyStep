@@ -1,0 +1,26 @@
+"""Inspect the built bundle locally. Output never includes configuration values."""
+from pathlib import Path
+import json
+import plistlib
+import sys
+
+if len(sys.argv) != 3 or sys.argv[2] not in {"personal", "offline"}:
+    raise SystemExit("Usage: python3 scripts/check-bundle.py PATH_TO_APP personal|offline")
+root = Path(sys.argv[1])
+meta = plistlib.loads((root / "Info.plist").read_bytes())
+assert meta["CFBundleIdentifier"] == "org.easystep.selfpractice"
+for purpose in ("Camera", "Microphone", "Motion", "SpeechRecognition"):
+    assert meta["NS" + purpose + "UsageDescription"]
+assert (root / "Assets.car").stat().st_size
+assert (root / "IntentPrompt.txt").stat().st_size
+lines = json.loads((root / "lines.json").read_text(encoding="utf-8"))
+assert len(lines) == 47 and len(set(lines.values())) == len(lines)
+for clip in lines.values():
+    assert (root / (clip + ".m4a")).stat().st_size
+data = (root / ".env").read_bytes()
+if sys.argv[2] == "offline":
+    assert not data
+else:
+    assert len(data.splitlines()) == 1 and data.startswith(b"TONGJI_API_KEY=")
+    assert data.partition(b"=")[2].strip()
+print("Bundle OK:", sys.argv[2], "configuration, 4 purpose strings, assets, prompt, 47 clips.")
