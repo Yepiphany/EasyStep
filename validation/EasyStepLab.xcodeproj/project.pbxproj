@@ -1,0 +1,55 @@
+// !$*UTF8*$!
+{
+ archiveVersion = 1;
+ classes = {};
+ objectVersion = 77;
+ objects = {
+  AA0000000000000000000001 = {isa = PBXProject; buildConfigurationList = AA0000000000000000000002; compatibilityVersion = "Xcode 16.0"; developmentRegion = en; knownRegions = (en, Base); mainGroup = AA0000000000000000000003; productRefGroup = AA0000000000000000000004; targets = (AA0000000000000000000005,); };
+  AA0000000000000000000002 = {isa = XCConfigurationList; buildConfigurations = (AA0000000000000000000006, AA0000000000000000000007,); defaultConfigurationName = Release; };
+  AA0000000000000000000003 = {isa = PBXGroup; children = (AA0000000000000000000008, AA0000000000000000000014, AA0000000000000000000004,); sourceTree = "<group>"; };
+  AA0000000000000000000004 = {isa = PBXGroup; children = (AA0000000000000000000009,); name = Products; sourceTree = "<group>"; };
+  AA0000000000000000000005 = {isa = PBXNativeTarget; buildConfigurationList = AA0000000000000000000010; buildPhases = (AA0000000000000000000011,AA0000000000000000000012,); buildRules = (); dependencies = (); fileSystemSynchronizedGroups = (AA0000000000000000000008,); name = EasyStepLab; productName = EasyStepLab; productReference = AA0000000000000000000009; productType = "com.apple.product-type.application"; };
+  AA0000000000000000000006 = {isa = XCBuildConfiguration; buildSettings = { CLANG_ENABLE_MODULES = YES; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; SDKROOT = iphoneos; IPHONEOS_DEPLOYMENT_TARGET = 17.0; SWIFT_VERSION = 5.0; }; name = Debug; };
+  AA0000000000000000000007 = {isa = XCBuildConfiguration; buildSettings = { CLANG_ENABLE_MODULES = YES; SDKROOT = iphoneos; IPHONEOS_DEPLOYMENT_TARGET = 17.0; SWIFT_VERSION = 5.0; }; name = Release; };
+  AA0000000000000000000008 = {isa = PBXFileSystemSynchronizedRootGroup; path = Lab; sourceTree = "<group>"; };
+  AA0000000000000000000009 = {isa = PBXFileReference; explicitFileType = wrapper.application; path = EasyStepLab.app; sourceTree = BUILT_PRODUCTS_DIR; };
+  AA0000000000000000000010 = {isa = XCConfigurationList; buildConfigurations = (AA0000000000000000000016,AA0000000000000000000017,); defaultConfigurationName = Release; };
+  AA0000000000000000000011 = {isa = PBXSourcesBuildPhase; files = (); };
+  AA0000000000000000000012 = {isa = PBXResourcesBuildPhase; files = (AA0000000000000000000013,); };
+  AA0000000000000000000013 = {isa = PBXBuildFile; fileRef = AA0000000000000000000014; };
+  AA0000000000000000000014 = {isa = PBXFileReference; lastKnownFileType = text.json; path = "../research/easystep-ai/cases.json"; sourceTree = "<group>"; };
+  AA0000000000000000000016 = {isa = XCBuildConfiguration; buildSettings = {
+    PRODUCT_BUNDLE_IDENTIFIER = org.easystep.traininglab.p5ios;
+    PRODUCT_NAME = "$(TARGET_NAME)";
+    TARGETED_DEVICE_FAMILY = 1;
+    CODE_SIGN_STYLE = Automatic;
+    GENERATE_INFOPLIST_FILE = YES;
+    MARKETING_VERSION = 1.0;
+    CURRENT_PROJECT_VERSION = 1;
+    INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+    INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+    INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+    INFOPLIST_KEY_NSCameraUsageDescription = "在本机验证前后镜头与画面开关。画面不会保存或发送。";
+    INFOPLIST_KEY_NSMotionUsageDescription = "在后置预览时测量手机晃动，仅在本机显示。";
+    INFOPLIST_KEY_NSMicrophoneUsageDescription = "仅在主动试说时采集问题供本机转写。";
+    INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "验证本机中文语音转写，不上传录音。";
+}; name = Debug; };
+  AA0000000000000000000017 = {isa = XCBuildConfiguration; buildSettings = {
+    PRODUCT_BUNDLE_IDENTIFIER = org.easystep.traininglab.p5ios;
+    PRODUCT_NAME = "$(TARGET_NAME)";
+    TARGETED_DEVICE_FAMILY = 1;
+    CODE_SIGN_STYLE = Automatic;
+    GENERATE_INFOPLIST_FILE = YES;
+    MARKETING_VERSION = 1.0;
+    CURRENT_PROJECT_VERSION = 1;
+    INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+    INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+    INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+    INFOPLIST_KEY_NSCameraUsageDescription = "在本机验证前后镜头与画面开关。画面不会保存或发送。";
+    INFOPLIST_KEY_NSMotionUsageDescription = "在后置预览时测量手机晃动，仅在本机显示。";
+    INFOPLIST_KEY_NSMicrophoneUsageDescription = "仅在主动试说时采集问题供本机转写。";
+    INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "验证本机中文语音转写，不上传录音。";
+}; name = Release; };
+ };
+ rootObject = AA0000000000000000000001;
+}

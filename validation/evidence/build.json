@@ -1,0 +1,38 @@
+{
+  "xcode": "Xcode 27.2\nBuild version 27B52",
+  "builds": {
+    "iphoneos": {
+      "CFBundleIdentifier": "org.easystep.traininglab.p5ios",
+      "DTPlatformName": "iphoneos",
+      "DTPlatformVersion": "27.2",
+      "MinimumOSVersion": "17.0",
+      "NSCameraUsageDescription": "在本机验证前后镜头与画面开关。画面不会保存或发送。",
+      "NSMicrophoneUsageDescription": "仅在主动试说时采集问题供本机转写。",
+      "NSMotionUsageDescription": "在后置预览时测量手机晃动，仅在本机显示。",
+      "NSSpeechRecognitionUsageDescription": "验证本机中文语音转写，不上传录音。",
+      "architectures": [
+        "arm64"
+      ],
+      "codeSigningAllowed": false,
+      "fixturesPresent": true,
+      "envInBundle": false
+    },
+    "iphonesimulator": {
+      "CFBundleIdentifier": "org.easystep.traininglab.p5ios",
+      "DTPlatformName": "iphonesimulator",
+      "DTPlatformVersion": "27.2",
+      "MinimumOSVersion": "17.0",
+      "NSCameraUsageDescription": "在本机验证前后镜头与画面开关。画面不会保存或发送。",
+      "NSMicrophoneUsageDescription": "仅在主动试说时采集问题供本机转写。",
+      "NSMotionUsageDescription": "在后置预览时测量手机晃动，仅在本机显示。",
+      "NSSpeechRecognitionUsageDescription": "验证本机中文语音转写，不上传录音。",
+      "architectures": [
+        "x86_64",
+        "arm64"
+      ],
+      "codeSigningAllowed": false,
+      "fixturesPresent": true,
+      "envInBundle": false
+    }
+  }
+}

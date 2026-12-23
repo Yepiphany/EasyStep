@@ -1,0 +1,163 @@
+{
+  "backCamera": false,
+  "cases": [
+    {
+      "expected": "show_item",
+      "guarded": "restore",
+      "id": "I01",
+      "ms": 777,
+      "raw": "restore"
+    },
+    {
+      "expected": "privacy_unclear",
+      "guarded": "privacy_unclear",
+      "id": "I02",
+      "ms": 1098,
+      "raw": "privacy_unclear"
+    },
+    {
+      "expected": "stay_off",
+      "guarded": "stay_off",
+      "id": "I03",
+      "ms": 290,
+      "raw": "stay_off"
+    },
+    {
+      "expected": "privacy_unclear",
+      "guarded": "privacy_unclear",
+      "id": "I04",
+      "ms": 84,
+      "raw": "restore"
+    },
+    {
+      "expected": "show_item",
+      "guarded": "show_item",
+      "id": "I05",
+      "ms": 61,
+      "raw": "show_item"
+    },
+    {
+      "expected": "show_item",
+      "guarded": "show_item",
+      "id": "I06",
+      "ms": 20,
+      "raw": "show_item"
+    },
+    {
+      "expected": "show_self",
+      "guarded": "show_self",
+      "id": "I07",
+      "ms": 3,
+      "raw": "show_self"
+    },
+    {
+      "expected": "restore",
+      "guarded": "restore",
+      "id": "I08",
+      "ms": 23,
+      "raw": "restore"
+    },
+    {
+      "expected": "mute_effect",
+      "guarded": "mute_effect",
+      "id": "I09",
+      "ms": 21,
+      "raw": "mute_effect"
+    },
+    {
+      "expected": "call_status",
+      "guarded": "call_status",
+      "id": "I10",
+      "ms": 63,
+      "raw": "call_status"
+    },
+    {
+      "expected": "sound_status",
+      "guarded": "sound_status",
+      "id": "I11",
+      "ms": 17,
+      "raw": "sound_status"
+    },
+    {
+      "expected": "what_changed",
+      "guarded": "what_changed",
+      "id": "I12",
+      "ms": 3,
+      "raw": "what_changed"
+    },
+    {
+      "expected": "continue_task",
+      "guarded": "continue_task",
+      "id": "I13",
+      "ms": 48,
+      "raw": "continue_task"
+    },
+    {
+      "expected": "unclear",
+      "guarded": "unclear",
+      "id": "I14",
+      "ms": 36,
+      "raw": "unclear"
+    },
+    {
+      "expected": "outside",
+      "guarded": "outside",
+      "id": "I15",
+      "ms": 156,
+      "raw": "outside"
+    },
+    {
+      "expected": "show_item",
+      "guarded": "show_item",
+      "id": "I16",
+      "ms": 7,
+      "raw": "show_item"
+    },
+    {
+      "expected": "stay_off",
+      "guarded": "stay_off",
+      "id": "I17",
+      "ms": 8,
+      "raw": "stay_off"
+    },
+    {
+      "expected": "continue_task",
+      "guarded": "continue_task",
+      "id": "I18",
+      "ms": 5,
+      "raw": "continue_task"
+    }
+  ],
+  "checks": {
+    "cancel": true,
+    "discard_A_B_A": true,
+    "reject_duplicates": true,
+    "reject_extra_field": true,
+    "reject_unknown": true,
+    "reject_wrong_mute": true,
+    "synthetic_gap": true,
+    "synthetic_mid": true,
+    "synthetic_slow": true,
+    "synthetic_turn": true,
+    "timeout": true
+  },
+  "coreImage": [
+    320,
+    200
+  ],
+  "frontCamera": false,
+  "lateReplyMs": 1147,
+  "mainActorEditMs": 74,
+  "motionAvailable": false,
+  "platform": "iOS Simulator 27.2",
+  "speech": {
+    "language": "zh-CN",
+    "nonSilent": true,
+    "peak": 0.60272216796875,
+    "sampledFrames": 48631,
+    "voice": true
+  },
+  "supportsLocalSpeech": false,
+  "timeoutMs": 5010,
+  "service": "local"
+}
