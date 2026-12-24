@@ -95,6 +95,30 @@ import XCTest
       XCTAssertEqual(control(key).value as? String == "当前提示的按钮", key == target, key)
     }
   }
+  func testReadingPreferenceAfterRelaunch() {
+    tap("reading")
+    XCTAssertEqual(control("reading").label, "朗读关")
+    app.launchArguments.append("-keepTestPreferences")
+    app.terminate()
+    app.launch()
+    XCTAssertEqual(control("reading").label, "朗读关")
+    tap("T1")
+    let toggle = app.switches["lessonReading"].firstMatch
+    XCTAssertTrue(toggle.waitForExistence(timeout: 4))
+    XCTAssertEqual(toggle.value as? String, "0")
+    toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+    XCTAssertEqual(toggle.value as? String, "1")
+    tap("用样例画面")
+    assertGuide("请点右下角的双箭头，给家人看看花。", target: "flip")
+    XCTAssertTrue(control("tutor").wait(for: \.label, toEqual: "EasyStep 陪练，轻点重听，长按提问", timeout: 7))
+    app.terminate()
+    app.launch()
+    XCTAssertEqual(control("reading").label, "朗读开")
+    tap("T2")
+    XCTAssertEqual(toggle.value as? String, "1")
+    tap("用样例画面")
+    assertGuide("请点右边的摄像头，打开画面。", target: "video")
+  }
   func testAutomaticRecoveryGuide() {
     tap("T2")
     tap("用样例画面")

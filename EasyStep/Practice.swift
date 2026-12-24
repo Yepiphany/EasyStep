@@ -48,7 +48,9 @@ enum Panel {
     #if DEBUG
       if CommandLine.arguments.contains("-isolated") {
         prefs = UserDefaults(suiteName: "EasyStep.tests")!
-        prefs.removePersistentDomain(forName: "EasyStep.tests")
+        if !CommandLine.arguments.contains("-keepTestPreferences") {
+          prefs.removePersistentDomain(forName: "EasyStep.tests")
+        }
       }
     #endif
     defaults = prefs
