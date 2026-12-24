@@ -1,49 +1,5 @@
 import SwiftUI
 
-// The tutor is drawn with vector shapes. Coordinates use a 100 × 100 artboard.
-struct TutorFace: View {
-  var body: some View {
-    Canvas { ctx, size in
-      ctx.scaleBy(x: size.width / 100, y: size.height / 100)
-      func oval(_ x: Double, _ y: Double, _ w: Double, _ h: Double, _ rgb: Int) {
-        ctx.fill(
-          Path(ellipseIn: CGRect(x: x, y: y, width: w, height: h)), with: .color(Color(rgb: rgb)))
-      }
-      let hair = 0x243E40
-      oval(0, 0, 100, 100, 0xB9E8DD)
-      oval(61, 5, 26, 26, hair)
-      oval(14, 14, 73, 72, hair)
-      oval(20, 80, 60, 48, 0x007B65)
-      oval(42, 71, 16, 18, 0xEBA577)
-      oval(16, 49, 69, 16, 0xF3B284)
-      oval(22, 21, 56, 58, 0xFFDBAD)
-      var fringe = Path()
-      fringe.move(to: .init(x: 20, y: 50))
-      fringe.addQuadCurve(to: .init(x: 55, y: 30), control: .init(x: 44, y: 47))
-      fringe.addQuadCurve(to: .init(x: 80, y: 48), control: .init(x: 66, y: 48))
-      fringe.addCurve(
-        to: .init(x: 20, y: 50), control1: .init(x: 80, y: 1), control2: .init(x: 19, y: 1))
-      ctx.fill(fringe, with: .color(Color(rgb: hair)))
-      for x in [39.0, 61.0] {
-        oval(x - 3, 48, 6, 8, hair)
-        oval(x - 1.5, 49, 2, 2, 0xFFFFFF)
-      }
-      oval(26, 57, 11, 6, 0xFA9A7B)
-      oval(63, 57, 11, 6, 0xFA9A7B)
-      var smile = Path()
-      smile.move(to: .init(x: 44, y: 63))
-      smile.addQuadCurve(to: .init(x: 56, y: 63), control: .init(x: 50, y: 71))
-      ctx.stroke(
-        smile, with: .color(Color(rgb: 0x9D4935)), style: .init(lineWidth: 3, lineCap: .round))
-      for k in 0..<5 {
-        let a = Double(k) * Double.pi * 0.4
-        oval(66 + 7 * cos(a), 23 + 7 * sin(a), 9, 9, 0xFFF6DF)
-      }
-      oval(66, 23, 9, 9, 0xFFB22E)
-    }.clipShape(Circle())
-  }
-}
-
 struct TutorOrb: View {
   let width, minY, maxY: CGFloat
   @Environment(Practice.self) private var app
@@ -90,8 +46,9 @@ struct TutorOrb: View {
   }
   private var point: CGPoint { bounded(app.orbPosition ?? .init(x: radius + 22, y: minY + radius)) }
   var body: some View {
-    TutorFace().padding(5).background(.white, in: .circle)
+    Image("Brand").resizable().scaledToFill()
       .frame(width: diameter, height: diameter)
+      .clipShape(Circle())
       .shadow(color: .black.opacity(0.3), radius: 5)
       .overlay {
         Circle().stroke(
