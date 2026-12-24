@@ -47,6 +47,8 @@ struct Lesson: Codable, Identifiable {
       && ![.active, .changed, .limited, .interrupted].contains(end)
   }
   var independent: Bool { end == .done && highest == 0 && !external }
+  // Keep the completion message simple. History still distinguishes how the task was completed.
+  var resultTitle: String { end == .done ? "已完成" : "通话已结束" }
   var result: String {
     switch end {
     case .done:

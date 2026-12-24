@@ -231,17 +231,13 @@ enum Panel {
     started = false
     panel = nil
     route = showResult ? .result : .home
-    if showResult && outcome == .done { voice.say(Hint(lesson.result)) }
+    if showResult && outcome == .done { voice.say(Hint(lesson.resultTitle)) }
   }
   func retry(sample: Bool = false) {
     let live = lesson.live && !sample
     draft = lesson
     finish(sample ? .limited : .restart)
     begin(live: live)
-  }
-  func changeExternal() {
-    lesson.external.toggle()
-    history.write(lesson)
   }
   func capture(rear: Bool, action: Control?, rollback: Bool = false, openHelp: Bool = false) {
     busy = true

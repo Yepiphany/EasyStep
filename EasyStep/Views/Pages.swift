@@ -178,21 +178,20 @@ struct ResultPage: View {
         } else {
           Image(systemName: "phone.down.fill").font(.largeTitle)
         }
-        Text(a.end == .done ? a.result : "通话已结束").font(.title.bold()).accessibilityIdentifier(
-          "outcome")
+        Text(a.resultTitle).font(.title.bold()).accessibilityIdentifier("outcome")
+          .accessibilityActions {
+            if app.voice.phase == .speaking {
+              Button("停止朗读") { app.voice.stop() }
+            }
+          }
       }.frame(maxWidth: .infinity, minHeight: 228).background(
         Color.mist, in: .rect(cornerRadius: 26))
       if app.history.failed { Text("本次记录未保存").foregroundStyle(Color.danger) }
-      if a.end == .done {
-        Action(a.external ? "撤销“有人帮忙”" : "这次有人帮我", .plain) { app.changeExternal() }
-      }
       Spacer()
-      if app.voice.phase == .speaking { Action("停止朗读", .plain) { app.voice.stop() } }
-      if a.end == .done { Action("我想自己试", icon: "arrow.right") { app.show(.challenge) } }
       Action("再练一次", a.end == .done ? .outlined : .solid) {
         app.choose(a.topic, challenge: a.challenge)
       }
-      if a.topic == .flip { Action("练习恢复画面", .soft) { app.choose(.recover) } }
+      Action("返回首页", .soft) { app.navigate(.home) }
     }
   }
 }
