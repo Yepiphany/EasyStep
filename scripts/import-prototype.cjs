@@ -4,7 +4,9 @@ process.chdir(path.resolve(__dirname,'..'))
 const src=fs.readFileSync('prototype/index.html','utf8'),out='EasyStep/Resources/'
 const clips=JSON.parse(src.split('const voiceClips=')[1].split('\n')[0])
 const map={}
+const unused=new Set(['请自己把书展示给家人，再切回自己。','请自己恢复画面，给家人看杯子，再切回自己。','辅助完成','独立恢复','独立切换','无提示完成'])
 for(const [i,[key,v]] of Object.entries(clips).entries()){
+ if(unused.has(key))continue
  const name='line'+i
  fs.writeFileSync(out+name+'.m4a',Buffer.from(v,'base64'))
  map[key]=name
@@ -17,7 +19,7 @@ const p=await browser.newPage()
 await p.goto(require('url').pathToFileURL(path.resolve('prototype/index.html')).href)
 const arts=await p.evaluate(()=>{
 const data={Flowers:flowers,Restore:offArt,Medal:medal,Brand:brand.match(/<svg.*?<\/svg>/)[0]}
-for(const blur of [true,false])for(const [name,t,c,back] of [['Self',1,false,false],['Flower',1,false,true],['Cup',2,true,true],['Book',1,true,true]]){
+for(const blur of [true,false])for(const [name,t,c,back] of [['Self',1,false,false],['Flower',1,false,true]]){
  call={blur};r={t,c,back};data[name+(blur?'Clean':'')+'Frame']=localFrame()
 }
 return data})

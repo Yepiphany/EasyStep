@@ -7,7 +7,6 @@ enum OrbPhase { case idle, preparing, listening, transcribing, waiting, speaking
 @MainActor @Observable
 final class Voice: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerDelegate {
   var phase = OrbPhase.idle
-  var onPlay: ((Hint) -> Void)?
   var onUnavailable: (() -> Void)?
   var onIncomplete: ((String) -> Void)?
   var onQuestion: ((String) -> Void)?
@@ -17,7 +16,6 @@ final class Voice: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerDelegate 
   private var player: AVAudioPlayer?
   private var synth = AVSpeechSynthesizer()
   private var pending: AVSpeechUtterance?
-  private var prompt: Hint?
   private var engine = AVAudioEngine()
   private var task: SFSpeechRecognitionTask?
   @ObservationIgnored private var input: SpeechInput?
@@ -81,7 +79,6 @@ final class Voice: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerDelegate 
     if let player { audioQueue.async { player.stop() } }
     player = nil
     pending = nil
-    prompt = nil
     if synth.isSpeaking { synth.stopSpeaking(at: .immediate) }
     if installed {
       engine.stop()
@@ -127,7 +124,6 @@ final class Voice: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerDelegate 
           guard let self, self.player === audio else { return }
           if started {
             self.phase = .speaking
-            self.onPlay?(hint)
           } else {
             self.player = nil
             self.synthesize(hint)
@@ -143,7 +139,6 @@ final class Voice: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerDelegate 
     u.voice = AVSpeechSynthesisVoice(language: "zh-CN")
     u.rate = 0.45
     pending = u
-    prompt = hint
     synth.speak(u)
   }
   nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
@@ -153,9 +148,8 @@ final class Voice: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerDelegate 
     _ synthesizer: AVSpeechSynthesizer, didStart utterance: AVSpeechUtterance
   ) {
     Task { @MainActor in
-      if self.pending === utterance, let hint = self.prompt {
+      if self.pending === utterance {
         self.phase = .speaking
-        self.onPlay?(hint)
       }
     }
   }

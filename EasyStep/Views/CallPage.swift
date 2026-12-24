@@ -51,7 +51,7 @@ struct CallPage: View {
             keyButton("effect", "person.crop.rectangle", diameter: d) { app.auxiliary("effect") }
               .position(x: w * 0.204, y: firstRow + rowHeight * 1.5)
             keyButton("hang", "phone.down.fill", diameter: d) {
-              app.finish(.hung, showResult: true)
+              app.finish(showResult: true)
             }
             .position(x: w / 2, y: firstRow + rowHeight * 1.5)
             keyButton("flip", "arrow.triangle.2.circlepath", diameter: d, mark: .flip) {

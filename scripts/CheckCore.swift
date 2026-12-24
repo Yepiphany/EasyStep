@@ -5,9 +5,7 @@ import Foundation
     struct Trace: Decodable {
       struct Expected: Decodable {
         var state: String
-        var maxLevel: Int
         var settlements: Int
-        var independent: Bool?
       }
       let id: String
       var task: Topic
@@ -51,11 +49,11 @@ import Foundation
       case .drop: result = "drop"
       case .localMenu: result = "local_menu"
       case .answer(let intent):
-        var lesson = Lesson(Topic(rawValue: q.task)!, challenge: true)
+        var lesson = Lesson(Topic(rawValue: q.task)!)
         lesson.on = !q.video.hasPrefix("off_")
         lesson.rear = q.video.hasSuffix("rear")
         lesson.muted = q.muted
-        lesson.actions = [q.last]
+        lesson.last = q.last
         result = intent == .outside ? "scope_only" : "accept"
         level = lesson.answer(intent).level
         precondition(lesson.video == q.video && lesson.muted == q.muted, reply.id)
@@ -78,54 +76,29 @@ import Foundation
     }
     precondition(meter.sample(x: 0, y: 0, z: 0, time: t + 1) == "测量中")
     print("Passed 4 synthetic motion checks.")
-    for path in cases.traces {
-      var a = Lesson(path.task, challenge: true, live: true)
-      var settlements = 0
-      for e in path.events {
-        let initial = a.end
-        switch e {
-        case "flip": a.apply(.flip)
-        case "mute", "unmute": a.apply(.mic)
-        case "open", "close": a.apply(.camera)
-        case "L1", "clarify": a.delivered(1)
-        case "L2": a.delivered(2)
-        case "L3": a.delivered(3)
-        case "self_report": a.external = true
-        case "keep_off": _ = a.answer(.stay_off)
-        case "hangup": a.end = .hung
-        case "change_goal": a.end = .changed
-        case "limited": a.end = .limited
-        case "terminated": a.end = .interrupted
-        case "restart": a.end = .restart
-        // Only already confirmed media changes and delivered teaching affect the domain model.
-        case "busy", "read", "menu", "pause", "resume", "fail", "cancel", "ask", "late", "timeout":
-          break
-        default: fatalError(e)
+    // Reuse the camera and completion traces from the original fixture.
+    let paths = cases.traces.filter {
+      ["front", "rear", "off_front", "off_rear", "done"].contains($0.expected.state)
+    }
+    for path in paths {
+      var lesson = Lesson(path.task, live: true)
+      var completions = 0
+      for event in path.events {
+        let wasCompleted = lesson.completed
+        switch event {
+        case "flip": lesson.apply(.flip)
+        case "mute", "unmute": lesson.apply(.mic)
+        case "open", "close": lesson.apply(.camera)
+        case "keep_off": _ = lesson.answer(.stay_off)
+        default: continue
         }
-        if initial == .active && a.end != .active { settlements += 1 }
+        if !wasCompleted && lesson.completed { completions += 1 }
       }
-      let state =
-        a.end == .active
-        ? a.video : [.hung, .restart].contains(a.end) ? "unfinished" : a.end.rawValue
-      precondition(state == path.expected.state && a.highest == path.expected.maxLevel, path.id)
-      precondition(settlements == path.expected.settlements, path.id)
-      if let expected = path.expected.independent {
-        precondition(expected == a.independent, path.id)
-      }
+      let state = lesson.completed ? "done" : lesson.video
+      precondition(
+        state == path.expected.state && completions == path.expected.settlements, path.id)
     }
-    print("Passed \(cases.traces.count) lesson traces.")
-    let list: [Outcome] = [.done, .done, .quit, .done, .limited, .changed, .interrupted, .done]
-    let rows = list.enumerated().map { index, end in
-      var a = Lesson(.recover, challenge: true, live: true)
-      a.start = Date(timeIntervalSince1970: Double(index))
-      a.end = end
-      a.highest = index == 1 ? 1 : 0
-      a.external = index == 7
-      return a
-    }
-    let score = ProgressSummary(rows.reversed())
-    precondition(score.total == "2 / 5" && score.first == "1 / 1" && score.repeated == "1 / 4")
-    precondition(ProgressSummary([]).total == "暂无记录")
+    print("Passed \(paths.count) lesson traces.")
     for raw in [
       #"{"intent":"restore","intent":"outside"}"#, #"{"intent":"flip"}"#,
       #"{"intent":"restore","action":"camera"}"#, "invalid",
@@ -136,8 +109,6 @@ import Foundation
       precondition(Question.parse(Data("{\"intent\":\"\(tag.rawValue)\"}".utf8)) == tag)
     }
     for topic in [Topic.flip, .recover] {
-      let challenge = Lesson(topic, challenge: true)
-      precondition(challenge.guidance?.mark == nil && challenge.guidance?.level == 0)
       var practice = Lesson(topic)
       precondition(practice.guidance?.mark == (topic == .flip ? .flip : .camera))
       if !practice.on { practice.apply(.camera) }
@@ -151,12 +122,12 @@ import Foundation
       practice.apply(.camera)
       precondition(practice.guidance?.mark == nil)
     }
-    print("Passed automatic cue targets, privacy and independent challenge checks.")
+    print("Passed automatic cue targets and privacy checks.")
     var free = Lesson(.free)
-    precondition(free.on && !free.rear && free.guidance == nil && !free.eligible)
+    precondition(free.on && !free.rear && free.guidance == nil)
     for action in [Control.flip, .flip, .flip, .camera, .mic, .camera, .flip] {
       free.apply(action)
-      precondition(free.end == .active && free.highest == 0 && free.guidance == nil)
+      precondition(!free.completed && free.guidance == nil)
     }
     let freeQuestion = Question("静音了吗？", free)
     precondition(freeQuestion.task == "T3" && freeQuestion.muted && freeQuestion.video == "front")
@@ -165,13 +136,9 @@ import Foundation
     free.apply(.camera)
     precondition(free.answer(.restore).mark == .camera)
     precondition(free.guidance == nil)
-    free.end = .quit
-    let restoredFree = try JSONDecoder().decode(Lesson.self, from: JSONEncoder().encode(free))
-    precondition(restoredFree.topic == .free && restoredFree.result == "已结束")
-    precondition(ProgressSummary([restoredFree]).valid.isEmpty)
-    print("Passed free practice, question context, history and statistics checks.")
-    var l = Lesson(.recover, challenge: true)
-    precondition(l.guidance?.level == 0 && l.teaching(3).mark == .camera)
+    print("Passed free practice and question context checks.")
+    var l = Lesson(.recover)
+    precondition(l.guidance?.mark == .camera && l.teaching(3).mark == .camera)
     let q = Question("给她看杯子，可别把画面打开。", l)
     precondition(q.guarded(.restore) == nil)
     precondition(Question("我不想让她看见我。", l).guarded(.show_item) == nil)
@@ -183,16 +150,6 @@ import Foundation
     ] {
       precondition(!Question(q, l).valid)
     }
-    let data = try JSONEncoder().encode(l)
-    let stored = try JSONSerialization.jsonObject(with: data) as! [String: Any]
-    let allowedFields: Set<String> = [
-      "id", "topic", "challenge", "live", "start", "date", "end", "on", "rear", "muted",
-      "keepOff", "external", "highest", "actions",
-    ]
-    precondition(Set(stored.keys) == allowedFields)
-    let copy = try JSONDecoder().decode(Lesson.self, from: data)
-    precondition(copy.id == l.id && copy.keepOff)
-    print(
-      "Passed statistics, serialization, 14 stored field names, intent, privacy and input checks.")
+    print("Passed intent, privacy and input checks.")
   }
 }

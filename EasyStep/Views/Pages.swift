@@ -48,28 +48,23 @@ struct Action: View {
 struct RowAction: View {
   let title: String
   let icon: String
-  var challenge = false
   let run: () -> Void
-  init(_ title: String, _ icon: String, challenge: Bool = false, _ run: @escaping () -> Void) {
+  init(_ title: String, _ icon: String, _ run: @escaping () -> Void) {
     self.title = title
     self.icon = icon
-    self.challenge = challenge
     self.run = run
   }
   var body: some View {
     Button(action: run) {
       HStack(spacing: 12) {
-        Image(systemName: icon).font(.title3).foregroundStyle(
-          challenge ? Color(rgb: 0x765798) : .pine
-        )
-        .frame(width: 44, height: 44).background(
-          challenge ? Color(rgb: 0xF1EBFA) : .mist, in: .circle)
+        Image(systemName: icon).font(.title3).foregroundStyle(Color.pine)
+          .frame(width: 44, height: 44).background(Color.mist, in: .circle)
         Text(title).font(.headline).multilineTextAlignment(.leading)
         Spacer(minLength: 0)
         Image(systemName: "chevron.right").font(.body.bold()).foregroundStyle(Color.muted)
       }
       .padding(.horizontal, 14).padding(.vertical, 12)
-      .frame(minHeight: challenge ? 82 : 74)
+      .frame(minHeight: 74)
       .background(.white, in: .rect(cornerRadius: 20))
       .overlay { RoundedRectangle(cornerRadius: 20).stroke(Color(rgb: 0xBED5CA)) }
       .contentShape(Rectangle())
@@ -152,12 +147,6 @@ struct Home: View {
         }
         Spacer(minLength: 0)
         HStack {
-          Button {
-            app.navigate(.history)
-          } label: {
-            Label("我的练习", systemImage: "clock.arrow.circlepath").frame(minHeight: 48).contentShape(
-              Rectangle())
-          }
           Spacer()
           Button {
             app.show(.settings)
@@ -184,12 +173,10 @@ struct ResultPage: View {
         }
         Spacer()
         Text(a.topic.name).foregroundStyle(Color.ink)
-        Spacer()
-        Button("记录 ›") { app.navigate(.history) }.frame(minWidth: 50, minHeight: 48)
       }.font(.headline).foregroundStyle(Color.pine)
       Spacer()
       VStack(spacing: 12) {
-        if a.end == .done {
+        if a.completed {
           Image("Medal").resizable().scaledToFit().frame(height: 126).accessibilityHidden(true)
         } else {
           Image(systemName: "phone.down.fill").font(.largeTitle)
@@ -202,82 +189,11 @@ struct ResultPage: View {
           }
       }.frame(maxWidth: .infinity, minHeight: 228).background(
         Color.mist, in: .rect(cornerRadius: 26))
-      if app.history.failed { Text("本次记录未保存").foregroundStyle(Color.danger) }
       Spacer()
-      Action("再练一次", a.end == .done ? .outlined : .solid) {
-        app.choose(a.topic, challenge: a.challenge)
+      Action("再练一次", a.completed ? .outlined : .solid) {
+        app.choose(a.topic)
       }
       Action("返回首页", .soft) { app.navigate(.home) }
-    }
-  }
-}
-
-struct HistoryPage: View {
-  @Environment(Practice.self) private var app
-  var body: some View {
-    let list = app.history.history
-    let score = ProgressSummary(list)
-    Page {
-      HStack {
-        Button("‹ 首页") { app.navigate(.home) }.foregroundStyle(Color.pine).frame(
-          minWidth: 48, minHeight: 48)
-        Spacer()
-        Text("我的练习")
-        Spacer()
-        Button("清空") { app.show(.clear) }.foregroundStyle(Color.danger).frame(
-          minWidth: 48, minHeight: 48
-        ).disabled(list.isEmpty)
-      }.font(.headline).frame(minHeight: 48)
-      if app.history.failed { Text("记录未保存").foregroundStyle(Color.danger) }
-      RowAction("独立挑战", "flag", challenge: true) { app.show(.challenge) }
-      if list.isEmpty {
-        Spacer()
-        VStack(spacing: 18) {
-          Image(systemName: "clock.arrow.circlepath").font(.largeTitle)
-          Text("还没有记录").font(.title2.bold())
-        }.frame(maxWidth: .infinity)
-        Action("去练一次") { app.navigate(.home) }
-        Spacer()
-      } else {
-        VStack(alignment: .leading, spacing: 8) {
-          Text("独立恢复次数").font(.title3.bold())
-          Text(score.total).font(.title.bold())
-          if score.valid.isEmpty { Text("仅统计用本机镜头完成或尝试的恢复挑战。").foregroundStyle(Color.muted) }
-          DisclosureGroup("查看统计") {
-            Text("只统计本机镜头的恢复挑战。\n独立完成次数 / 总次数\n首次　\(score.first)\n重复　\(score.repeated)").frame(
-              maxWidth: .infinity, alignment: .leading)
-          }.padding(.vertical, 8)
-        }.padding(18).background(Color.mist, in: .rect(cornerRadius: 22))
-        LazyVStack(alignment: .leading, spacing: 12) {
-          ForEach(list) { entry in
-            HStack {
-              Text(entry.topic.name).font(.headline)
-              Spacer()
-              Text(entry.result).font(.subheadline.bold()).foregroundStyle(Color.pine)
-                .padding(.horizontal, 12).padding(.vertical, 6).background(
-                  Color.mist, in: Capsule())
-            }
-            HStack(alignment: .top) {
-              DisclosureGroup {
-                Text(
-                  entry.source + " · " + entry.mode
-                    + (entry.external ? " · 有人帮忙" : "")
-                )
-                .frame(maxWidth: .infinity, alignment: .leading).foregroundStyle(Color.muted)
-              } label: {
-                Text(entry.date, format: .dateTime.month(.twoDigits).day().hour().minute()).frame(
-                  minHeight: 44)
-              }
-              Button {
-                app.choose(entry.topic, challenge: entry.challenge)
-              } label: {
-                Label("再练一次", systemImage: "arrow.counterclockwise").frame(minHeight: 44)
-              }.font(.headline).foregroundStyle(Color.pine)
-            }
-            Divider()
-          }
-        }.padding(.top, 16)
-      }
     }
   }
 }

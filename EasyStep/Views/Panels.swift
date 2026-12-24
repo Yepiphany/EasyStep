@@ -6,7 +6,6 @@ struct PanelView: View {
   @State private var questionHeight: CGFloat?
   var heading: String? {
     switch panel {
-    case .challenge: "独立挑战"
     case .settings: "设置"
     case .source: nil
     case .denied: "相机不可用"
@@ -17,7 +16,6 @@ struct PanelView: View {
     case .fixed: "您想问什么？"
     case .ask: "自己提问"
     case .review: "核对问题"
-    case .clear: "清空练习记录？"
     }
   }
   var body: some View {
@@ -62,9 +60,6 @@ struct PanelView: View {
       }
       if !app.warning.isEmpty { Text(app.warning).foregroundStyle(Color.danger) }
       switch panel {
-      case .challenge:
-        RowAction("切换镜头", "book") { app.choose(.flip, challenge: true) }
-        RowAction("恢复画面", "cup.and.saucer") { app.choose(.recover, challenge: true) }
       case .source:
         sourceButton("用样例画面", icon: "photo") { app.begin(live: false) }
         sourceButton("用本机镜头", icon: "camera") { app.selectCamera() }
@@ -86,21 +81,18 @@ struct PanelView: View {
           .foregroundStyle(Color.muted)
       case .pause:
         Text(app.lesson.goal).font(.headline)
-        Text(app.lesson.source + " · " + app.lesson.mode).foregroundStyle(Color.muted)
+        Text(app.lesson.source).foregroundStyle(Color.muted)
         Action("继续练习") { app.resume() }
         Action("点选帮助", .soft) { app.resume(openHelp: true) }
         Action("重新开始", .outlined) { app.retry() }
         Action("结束练习", .danger) { app.show(.exit) }
       case .exit:
-        Action("结束练习") { app.finish(.quit) }
-        if app.lesson.topic != .free {
-          Action("换个目标", .outlined) { app.finish(.changed) }
-        }
+        Action("结束练习") { app.finish() }
         Action("继续练习", .plain) { app.resume() }
       case .fault:
         Action("重试") { app.resume() }
         Action("用样例重新练习", .outlined) { app.retry(sample: true) }
-        Action("结束练习", .danger) { app.finish(.limited) }
+        Action("结束练习", .danger) { app.finish() }
       case .help: help
       case .fixed:
         if app.offline {
@@ -142,13 +134,6 @@ struct PanelView: View {
         Action(local ? "在本机回答" : "确认发送") { app.submit() }
         Action("修改问题", .outlined) { app.show(.ask) }
         Action("取消", .plain) { app.show(nil) }
-      case .clear:
-        Text("本机练习和统计会一并删除。")
-        Action("确认清空", .danger) {
-          app.history.clear()
-          app.show(nil)
-        }
-        Action("保留记录", .outlined) { app.show(nil) }
       }
     }.padding(20)
   }
@@ -168,9 +153,6 @@ struct PanelView: View {
   }
 
   @ViewBuilder var help: some View {
-    if app.lesson.challenge && app.lesson.highest == 0 {
-      Text("收到提示后，本次算辅助完成。").foregroundStyle(Color(rgb: 0x814116))
-    }
     if app.hint?.choices == true {
       if app.hint?.line.contains("声音") == true {
         Action("画面", .outlined) { app.answer(.what_changed) }

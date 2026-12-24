@@ -12,9 +12,6 @@ enum Topic: String, Codable, CaseIterable {
     }
   }
 }
-enum Outcome: String, Codable {
-  case active, done, quit, changed, limited, interrupted, restart, hung
-}
 enum Control: String { case flip, camera, mic }
 struct Hint: Equatable {
   let line: String
@@ -29,80 +26,50 @@ struct Hint: Equatable {
   }
 }
 
-struct Lesson: Codable, Identifiable {
-  var id = UUID()
-  var topic: Topic
-  var challenge: Bool
-  var live: Bool
-  var start = Date()
-  var date = Date()
-  var end = Outcome.active
+struct Lesson {
+  let id = UUID()
+  let topic: Topic
+  let live: Bool
+  private(set) var completed = false
   var on: Bool
-  var rear = false, muted = false, keepOff = false, external = false
-  var highest = 0
-  var actions = [String]()
-  var last: String { actions.last ?? "start" }
-  var seen: Bool { actions.contains("flip") }
+  var rear = false, muted = false, keepOff = false
+  var last = "start"
   var source: String { live ? "本机镜头" : "样例画面" }
   var video: String { (on ? "" : "off_") + (rear ? "rear" : "front") }
   var direction: String { !on ? "画面已关闭" : rear ? "后置画面" : "前置画面" }
-  var object: String { !challenge ? "花" : topic == .flip ? "书" : "杯子" }
-  var art: String { !rear ? "Self" : (!challenge ? "Flower" : topic == .flip ? "Book" : "Cup") }
+  var art: String { rear ? "Flower" : "Self" }
   var goal: String {
     if topic == .free { return "随时试试通话按钮。有问题可以点头像。" }
-    return (topic == .recover ? "恢复画面，" : "") + "给家人看\(object)，再切回自己。"
+    return (topic == .recover ? "恢复画面，" : "") + "给家人看花，再切回自己。"
   }
-  var mode: String { topic == .free ? topic.name : challenge ? "独立挑战" : "普通练习" }
-  var eligible: Bool {
-    live && topic == .recover && challenge
-      && ![.active, .changed, .limited, .interrupted].contains(end)
-  }
-  var independent: Bool { end == .done && highest == 0 && !external }
-  // Keep the completion message simple. History still distinguishes how the task was completed.
-  var resultTitle: String { end == .done ? "已完成" : "通话已结束" }
-  var result: String {
-    switch end {
-    case .done:
-      if !independent { return "辅助完成" }
-      return challenge ? (topic == .flip ? "独立切换" : "独立恢复") : "无提示完成"
-    case .quit where topic == .free: return "已结束"
-    case .changed: return "已换目标"
-    case .limited: return "设备受限"
-    case .interrupted: return "系统中断"
-    case .hung: return "已挂断"
-    case .restart: return "重新开始"
-    default: return "未完成"
-    }
-  }
-  init(_ topic: Topic = .flip, challenge: Bool = false, live: Bool = false) {
+  var resultTitle: String { completed ? "已完成" : "通话已结束" }
+
+  init(_ topic: Topic = .flip, live: Bool = false) {
     self.topic = topic
-    self.challenge = topic != .free && challenge
     self.live = topic != .free && live
     on = topic != .recover
   }
   // Apply only after a new preview frame, or after the equivalent sample transition.
   mutating func apply(_ action: Control) {
-    guard end == .active else { return }
+    guard !completed else { return }
     switch action {
     case .mic:
       muted.toggle()
-      actions.append(muted ? "mute" : "unmute")
+      last = muted ? "mute" : "unmute"
     case .camera:
       on.toggle()
-      actions.append(on ? "open" : "close")
+      last = on ? "open" : "close"
       if on { keepOff = false }
     case .flip:
       guard on else { return }
       rear.toggle()
-      actions.append("flip")
-      if !rear && topic != .free { end = .done }
+      last = "flip"
+      if !rear && topic != .free { completed = true }
     }
   }
-  mutating func delivered(_ level: Int) { highest = max(highest, level) }
   var guidance: Hint? {
     guard topic != .free else { return nil }
     if keepOff { return on ? Hint("您可以点右边的摄像头，关掉画面。", 3, .camera) : Hint("画面已关，可以保持这样。", 1) }
-    if challenge { return Hint(topic == .flip ? "请自己把书展示给家人，再切回自己。" : "请自己恢复画面，给家人看杯子，再切回自己。") }
     if last == "mute" || last == "unmute" {
       if !on { return Hint("麦克风只管声音，请点右边的摄像头打开画面。", 3, .camera) }
       return Hint(muted ? "您刚关了麦克风，请点右下角的双箭头切换镜头。" : "麦克风只管声音，请点右下角的双箭头切换镜头。", 3, .flip)
@@ -197,19 +164,6 @@ struct Question: Codable {
     else { return nil }
     return (try? JSONDecoder().decode([String: Intent].self, from: data))?["intent"]
   }
-}
-
-struct ProgressSummary {
-  let valid: [Lesson]
-  init(_ attempts: [Lesson]) {
-    valid = attempts.filter(\.eligible).sorted { $0.start < $1.start }
-  }
-  private func score(_ records: [Lesson]) -> String {
-    records.isEmpty ? "暂无记录" : "\(records.filter(\.independent).count) / \(records.count)"
-  }
-  var total: String { score(valid) }
-  var first: String { score(Array(valid.prefix(1))) }
-  var repeated: String { score(Array(valid.dropFirst())) }
 }
 
 // Recheck the request identity when delivering a reply, even if the video state looks the same.

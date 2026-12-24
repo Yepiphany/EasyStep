@@ -25,7 +25,6 @@ struct Root: View {
         switch app.route {
         case .home: Home()
         case .result: ResultPage()
-        case .history: HistoryPage()
         case .call: CallPage()
         }
       }

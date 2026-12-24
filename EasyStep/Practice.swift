@@ -1,9 +1,9 @@
 import AVFoundation
 import SwiftUI
 
-enum Route { case home, call, result, history }
+enum Route { case home, call, result }
 enum Panel {
-  case settings, challenge, source, denied, pause, exit, fault, help, fixed, ask, review, clear
+  case settings, source, denied, pause, exit, fault, help, fixed, ask, review
   var coversCamera: Bool { self == .pause || self == .exit || self == .fault }
 }
 
@@ -11,7 +11,7 @@ enum Panel {
   var route = Route.home
   var panel: Panel?
   var lesson = Lesson()
-  var draft = Lesson()
+  private var selectedTopic = Topic.flip
   var large: Bool { didSet { defaults.set(large, forKey: "large") } }
   var menuFirst: Bool { didSet { defaults.set(menuFirst, forKey: "menuFirst") } }
   #if DEBUG
@@ -19,14 +19,11 @@ enum Panel {
   #endif
   let defaults: UserDefaults
   let voice = Voice()
-  let history = LessonStore()
   let preview = Preview()
   var busy = false
-  var started = false
   var swapped = false
   var speaker = true
   var clean = false
-  var speechAllowed = false
   var motion = false
   var offline = false
   var hint: Hint?
@@ -53,7 +50,6 @@ enum Panel {
     defaults = prefs
     large = prefs.bool(forKey: "large")
     menuFirst = prefs.bool(forKey: "menuFirst")
-    voice.onPlay = { [weak self] in self?.credit($0.level) }
     voice.onQuestion = { [weak self] in self?.heard($0) }
     voice.onIncomplete = { [weak self] text in
       guard let self, self.active, self.panel == nil else { return }
@@ -67,8 +63,8 @@ enum Panel {
     }
     voice.onAudioError = { [weak self] in self?.notify("暂时不能播放语音，请使用点选帮助。") }
   }
-  var active: Bool { route == .call && started && panel?.coversCamera != true }
-  var mayMeasure: Bool { lesson.live && lesson.on && lesson.rear && !lesson.challenge }
+  var active: Bool { route == .call && runningSince != nil }
+  var mayMeasure: Bool { lesson.live && lesson.on && lesson.rear }
   func notify(_ text: String) {
     noticeTask?.cancel()
     notice = text
@@ -77,12 +73,6 @@ enum Panel {
       if !Task.isCancelled { notice = "" }
     }
   }
-  func credit(_ level: Int) {
-    guard active, level > lesson.highest else { return }
-    lesson.delivered(level)
-    save()
-  }
-  func save() { if started { history.write(lesson) } }
   func invalidate(clear: Bool = true) {
     ticket += 1
     work?.cancel()
@@ -110,7 +100,6 @@ enum Panel {
   func dismiss() {
     switch panel {
     case .pause, .exit, .fault: resume()
-    case .source where draft.challenge: show(.challenge)
     case .denied: show(.source)
     case .review: show(.ask)
     case .fixed, .ask: show(.help)
@@ -123,8 +112,8 @@ enum Panel {
     panel = nil
     route = to
   }
-  func choose(_ topic: Topic, challenge: Bool = false) {
-    draft = Lesson(topic, challenge: challenge)
+  func choose(_ topic: Topic) {
+    selectedTopic = topic
     if topic == .free {
       begin(live: false)
     } else {
@@ -173,13 +162,11 @@ enum Panel {
     preview.stop()
     panel = nil
     notice = ""
-    lesson = Lesson(draft.topic, challenge: draft.challenge, live: live)
-    started = false
+    lesson = Lesson(selectedTopic, live: live)
     busy = false
     swapped = false
     speaker = true
     clean = false
-    speechAllowed = false
     motion = false
     previous = nil
     orbPosition = nil
@@ -189,12 +176,6 @@ enum Panel {
     if lesson.live && lesson.on { capture(rear: false, action: nil) } else { ready() }
   }
   func ready() {
-    if !started {
-      lesson.start = Date()
-      lesson.date = lesson.start
-      started = true
-      save()
-    }
     runningSince = ProcessInfo.processInfo.systemUptime
     playGuide()
   }
@@ -230,24 +211,15 @@ enum Panel {
       ready()
     }
   }
-  func finish(_ outcome: Outcome, showResult: Bool = false) {
+  func finish(showResult: Bool = false) {
     guard route == .call else { return }
     freeze()
-    if started {
-      lesson.end = outcome
-      lesson.date = Date()
-      save()
-    }
-    started = false
     panel = nil
     route = showResult ? .result : .home
-    if showResult && outcome == .done { voice.say(Hint(lesson.resultTitle)) }
+    if showResult && lesson.completed { voice.say(Hint(lesson.resultTitle)) }
   }
   func retry(sample: Bool = false) {
-    let live = lesson.live && !sample
-    draft = lesson
-    finish(sample ? .limited : .restart)
-    begin(live: live)
+    begin(live: lesson.live && !sample)
   }
   func capture(rear: Bool, action: Control?, rollback: Bool = false, openHelp: Bool = false) {
     busy = true
@@ -261,7 +233,7 @@ enum Panel {
           self.commit(action)
         } else if rollback {
           self.notify("切换失败，已恢复原来的画面。")
-          if !self.lesson.challenge { self.playGuide() }
+          self.playGuide()
         } else {
           if openHelp { self.panel = .help }
           self.ready()
@@ -307,12 +279,11 @@ enum Panel {
   }
   private func commit(_ c: Control) {
     lesson.apply(c)
-    if lesson.end == .done {
-      finish(.done, showResult: true)
+    if lesson.completed {
+      finish(showResult: true)
       return
     }
-    save()
-    if !lesson.challenge { playGuide() }
+    playGuide()
   }
   func auxiliary(_ path: String) {
     guard active, !busy else { return }
@@ -345,9 +316,7 @@ enum Panel {
       invalidate()
       return
     }
-    if menuFirst || (lesson.challenge && lesson.highest == 0 && !speechAllowed)
-      || hint?.choices == true || mayMeasure || lesson.keepOff
-    {
+    if menuFirst || hint?.choices == true || mayMeasure || lesson.keepOff {
       show(.help)
     } else {
       listen()
@@ -356,14 +325,12 @@ enum Panel {
   func listen() {
     invalidate(clear: false)
     panel = nil
-    speechAllowed = true
     voice.listen()
   }
   func present(_ next: Hint) {
     invalidate()
     panel = nil
     hint = next
-    if next.mark != nil { credit(next.level) }
     voice.say(next)
     if next.choices { panel = .help }
   }
