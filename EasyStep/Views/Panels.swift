@@ -4,11 +4,11 @@ struct PanelView: View {
   let panel: Panel
   @Environment(Practice.self) private var app
   @State private var questionHeight: CGFloat?
-  var heading: String {
+  var heading: String? {
     switch panel {
     case .challenge: "独立挑战"
     case .settings: "设置"
-    case .source: "选择画面"
+    case .source: nil
     case .denied: "相机不可用"
     case .pause: "已暂停"
     case .exit: "结束练习？"
@@ -46,7 +46,10 @@ struct PanelView: View {
     @Bindable var model = app
     return VStack(alignment: .leading, spacing: 12) {
       HStack {
-        Text(heading).font(.title2.bold()).accessibilityAddTraits(.isHeader)
+        if let heading {
+          Text(heading).font(.title2.bold()).accessibilityAddTraits(.isHeader)
+        }
+        if panel == .source && app.busy { ProgressView() }
         Spacer()
         if panel != .fault {
           Button {
@@ -63,11 +66,8 @@ struct PanelView: View {
         RowAction("切换镜头", "book") { app.choose(.flip, challenge: true) }
         RowAction("恢复画面", "cup.and.saucer") { app.choose(.recover, challenge: true) }
       case .source:
-        Text(app.draft.goal).font(.headline)
-        RowAction("用样例画面", "photo") { app.begin(live: false) }.disabled(app.busy)
-        RowAction("用本机镜头", "camera") { app.selectCamera() }.disabled(app.busy)
-        Label("只练习，不拨号。画面只在本机显示。", systemImage: "checkmark.shield").foregroundStyle(Color.muted)
-        if app.busy { ProgressView() }
+        sourceButton("用样例画面", icon: "photo") { app.begin(live: false) }
+        sourceButton("用本机镜头", icon: "camera") { app.selectCamera() }
       case .denied:
         Action("改用样例") { app.begin(live: false) }
         Action("前往系统设置", .outlined) {
@@ -152,6 +152,21 @@ struct PanelView: View {
       }
     }.padding(20)
   }
+  private func sourceButton(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
+    Button(action: action) {
+      VStack(spacing: 18) {
+        Image(systemName: icon).font(.system(size: 54, weight: .medium))
+          .foregroundStyle(Color.pine).accessibilityHidden(true)
+        Text(title).font(.title2.bold()).lineLimit(1).minimumScaleFactor(0.55)
+      }
+      .padding(12).frame(width: 212, height: 212)
+      .background(Color.mist, in: .rect(cornerRadius: 26))
+      .contentShape(Rectangle())
+    }
+    .disabled(app.busy)
+    .frame(maxWidth: .infinity)
+  }
+
   @ViewBuilder var help: some View {
     if app.lesson.challenge && app.lesson.highest == 0 {
       Text("收到提示后，本次算辅助完成。").foregroundStyle(Color(rgb: 0x814116))

@@ -428,7 +428,12 @@ import XCTest
   }
   func testCameraDenied() {
     tap("T2")
-    tap("用本机镜头")
+    let sample = control("用样例画面")
+    let camera = control("用本机镜头")
+    XCTAssertEqual(sample.frame.size, camera.frame.size)
+    XCTAssertLessThan(sample.frame.maxY, camera.frame.minY)
+    picture("选择画面")
+    camera.tap()
     XCTAssertTrue(app.staticTexts["相机不可用"].waitForExistence(timeout: 3))
     tap("改用样例")
     XCTAssertFalse(control("flip").isEnabled)
