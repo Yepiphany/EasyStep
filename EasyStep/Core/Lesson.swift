@@ -86,15 +86,15 @@ struct Lesson: Codable, Identifiable {
   }
   mutating func delivered(_ level: Int) { highest = max(highest, level) }
   var guidance: Hint {
-    if keepOff { return on ? Hint("您可以点右边的摄像头，关掉画面。", 3) : Hint("画面已关，可以保持这样。", 1) }
+    if keepOff { return on ? Hint("您可以点右边的摄像头，关掉画面。", 3, .camera) : Hint("画面已关，可以保持这样。", 1) }
     if challenge { return Hint(topic == .flip ? "请自己把书展示给家人，再切回自己。" : "请自己恢复画面，给家人看杯子，再切回自己。") }
     if last == "mute" || last == "unmute" {
-      if !on { return Hint("麦克风只管声音，请点右边的摄像头打开画面。", 3) }
-      return Hint(muted ? "您刚关了麦克风，请点右下角的双箭头切换镜头。" : "麦克风只管声音，请点右下角的双箭头切换镜头。", 3)
+      if !on { return Hint("麦克风只管声音，请点右边的摄像头打开画面。", 3, .camera) }
+      return Hint(muted ? "您刚关了麦克风，请点右下角的双箭头切换镜头。" : "麦克风只管声音，请点右下角的双箭头切换镜头。", 3, .flip)
     }
-    if !on { return Hint("请点右边的摄像头，打开画面。", 3) }
-    if rear { return Hint(last == "flip" ? "请再点一次右下角的双箭头，切回自己。" : "请点右下角的双箭头，切回自己。", 3) }
-    return Hint("请点右下角的双箭头，给家人看看花。", 3)
+    if !on { return Hint("请点右边的摄像头，打开画面。", 3, .camera) }
+    if rear { return Hint(last == "flip" ? "请再点一次右下角的双箭头，切回自己。" : "请点右下角的双箭头，切回自己。", 3, .flip) }
+    return Hint("请点右下角的双箭头，给家人看看花。", 3, .flip)
   }
   func teaching(_ level: Int) -> Hint {
     if keepOff {

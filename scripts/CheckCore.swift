@@ -135,6 +135,23 @@ import Foundation
     for tag in Intent.allCases {
       precondition(Question.parse(Data("{\"intent\":\"\(tag.rawValue)\"}".utf8)) == tag)
     }
+    for topic in [Topic.flip, .recover] {
+      let challenge = Lesson(topic, challenge: true)
+      precondition(challenge.guidance.mark == nil && challenge.guidance.level == 0)
+      var practice = Lesson(topic)
+      precondition(practice.guidance.mark == (topic == .flip ? .flip : .camera))
+      if !practice.on { practice.apply(.camera) }
+      for action in [Control.mic, .flip, .camera, .mic, .camera] {
+        practice.apply(action)
+        precondition(practice.guidance.level == 3)
+        precondition(practice.guidance.mark == (practice.on ? .flip : .camera))
+      }
+      _ = practice.answer(.stay_off)
+      precondition(practice.guidance.mark == .camera)
+      practice.apply(.camera)
+      precondition(practice.guidance.mark == nil)
+    }
+    print("Passed automatic cue targets, privacy and independent challenge checks.")
     var l = Lesson(.recover, challenge: true)
     precondition(l.guidance.level == 0 && l.teaching(3).mark == .camera)
     let q = Question("给她看杯子，可别把画面打开。", l)

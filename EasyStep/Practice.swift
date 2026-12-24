@@ -257,6 +257,7 @@ enum Panel {
           self.commit(action)
         } else if rollback {
           self.notify("切换失败，已恢复原来的画面。")
+          if self.automatic && !self.lesson.challenge { self.playGuide() }
         } else {
           if openHelp { self.panel = .help }
           self.ready()
@@ -320,7 +321,11 @@ enum Panel {
   }
   func playGuide() {
     guard active, !busy, panel == nil else { return }
-    voice.say(hint ?? lesson.guidance)
+    if let hint {
+      voice.say(hint)
+    } else {
+      present(lesson.guidance)
+    }
   }
   func tapOrb() {
     guard active, !busy else { return }

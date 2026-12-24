@@ -155,7 +155,15 @@ struct CallPage: View {
         .font(.system(size: d * 0.39, weight: .medium))
         .foregroundStyle(label.isEmpty || off ? .white : .black)
         .frame(width: d, height: d).background(bg, in: .circle)
-        .overlay { if lit { Circle().stroke(Color(rgb: 0xFFCF58), lineWidth: 3.5).padding(-6) } }
+        .overlay {
+          if lit {
+            let gold = Color(rgb: 0xFFCF58)
+            Circle().stroke(gold, lineWidth: 3.5).padding(-6)
+              .shadow(color: gold.opacity(0.85), radius: 5)
+              .shadow(color: gold.opacity(0.45), radius: 10)
+              .allowsHitTesting(false)
+          }
+        }
         .overlay(alignment: .center) {
           if !label.isEmpty {
             Text(label).font(.system(size: app.large ? 19 : 15, weight: .medium))

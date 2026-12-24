@@ -60,6 +60,8 @@ import XCTest
     picture("首页")
     tap("T1")
     tap("用样例画面")
+    assertGuide("请点右下角的双箭头，给家人看看花。", target: "flip")
+    picture("进入切换练习")
     tap("inset")
     tap("tutor")
     try await wait(0.25)
@@ -85,11 +87,35 @@ import XCTest
     XCTAssertTrue(app.staticTexts["outcome"].waitForExistence(timeout: 4))
     XCTAssertEqual(app.staticTexts["outcome"].label, "通话已结束")
   }
+  private func assertGuide(_ line: String, target: String) {
+    let tutor = control("tutor")
+    XCTAssertTrue(tutor.wait(for: \.label, toEqual: "正在播放，轻点重听", timeout: 4))
+    XCTAssertEqual(tutor.value as? String, line)
+    for key in ["video", "flip", "mic"] {
+      XCTAssertEqual(control(key).value as? String == "当前提示的按钮", key == target, key)
+    }
+  }
+  func testAutomaticRecoveryGuide() {
+    tap("T2")
+    tap("用样例画面")
+    assertGuide("请点右边的摄像头，打开画面。", target: "video")
+    picture("进入恢复练习")
+    tap("video")
+    assertGuide("请点右下角的双箭头，给家人看看花。", target: "flip")
+    tap("flip")
+    assertGuide("请再点一次右下角的双箭头，切回自己。", target: "flip")
+    tap("pause")
+    tap("继续练习")
+    assertGuide("请再点一次右下角的双箭头，切回自己。", target: "flip")
+    tap("flip")
+    XCTAssertEqual(app.staticTexts["outcome"].label, "辅助完成")
+  }
   func testIndependentAndAssisted() async throws {
     tap("我想自己试")
     tap("恢复画面")
     tap("用样例画面")
     XCTAssertFalse(control("flip").isEnabled)
+    XCTAssertNotEqual(control("video").value as? String, "当前提示的按钮")
     tap("tutor")
     tap("video")
     tap("flip")
@@ -333,6 +359,7 @@ import XCTest
     try app.performAccessibilityAudit(for: [.hitRegion, .textClipped])
     tap("T1")
     tap("用样例画面")
+    XCTAssertNotEqual(control("flip").value as? String, "当前提示的按钮")
     for key in ["mic", "speaker", "video", "hang", "effect", "flip", "tutor", "pause"] {
       let b = control(key)
       XCTAssertTrue(b.isHittable, key)
