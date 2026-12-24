@@ -2,13 +2,14 @@ import AVFoundation
 import Speech
 import UIKit
 
-enum OrbPhase { case idle, preparing, listening, waiting, speaking }
+enum OrbPhase { case idle, preparing, listening, transcribing, waiting, speaking }
 
 @MainActor @Observable
 final class Voice: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerDelegate {
   var phase = OrbPhase.idle
   var onPlay: ((Hint) -> Void)?
   var onUnavailable: (() -> Void)?
+  var onIncomplete: ((String) -> Void)?
   var onQuestion: ((String) -> Void)?
   var onAudioError: (() -> Void)?
   private var clips: [String: String] = [:]
@@ -19,7 +20,8 @@ final class Voice: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerDelegate 
   private var prompt: Hint?
   private var engine = AVAudioEngine()
   private var task: SFSpeechRecognitionTask?
-  private var request: SFSpeechAudioBufferRecognitionRequest?
+  @ObservationIgnored private var input: SpeechInput?
+  private var decoding: Task<Void, Never>?
   private let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "zh-CN"))
   private var timeout: Task<Void, Never>?
   private var partial = ""
@@ -63,7 +65,13 @@ final class Voice: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerDelegate 
     if note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
       == AVAudioSession.InterruptionType.began.rawValue
     {
-      Task { @MainActor in if self.phase != .waiting { self.stop() } }
+      Task { @MainActor in
+        if self.phase == .listening || self.phase == .preparing {
+          self.unavailable()
+        } else if self.phase != .waiting && self.phase != .transcribing {
+          self.stop()
+        }
+      }
     }
   }
   func stop() {
@@ -82,8 +90,9 @@ final class Voice: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerDelegate 
     }
     task?.cancel()
     task = nil
-    request?.endAudio()
-    request = nil
+    input = nil
+    decoding?.cancel()
+    decoding = nil
     partial = ""
     if sessionRequested {
       sessionRequested = false
@@ -159,33 +168,49 @@ final class Voice: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerDelegate 
     stop()
     onUnavailable?()
   }
+  private var useSimulatorModel: Bool {
+    #if targetEnvironment(simulator) && canImport(whisper)
+      return SimulatorSpeech.model != nil
+    #else
+      return false
+    #endif
+  }
+
   func listen() {
     stop()
-    #if DEBUG
-      if DebugFixture.current == .voiceUnavailable {
-        unavailable()
-        return
-      }
-    #endif
     phase = .preparing
     let v = epoch
+    #if DEBUG
+      if let fixture = DebugFixture.current {
+        if fixture == .voiceUnavailable {
+          unavailable()
+          return
+        }
+        if fixture.isVoiceSample {
+          startSample(fixture, v)
+          return
+        }
+      }
+    #endif
     Task {
       guard epoch == v else { return }
-      guard let recognizer, recognizer.supportsOnDeviceRecognition else {
-        unavailable()
-        return
-      }
-      let status = await withCheckedContinuation { c in
-        SFSpeechRecognizer.requestAuthorization { c.resume(returning: $0) }
-      }
-      guard v == epoch else { return }
-      guard status == .authorized else {
-        unavailable()
-        return
+      if !useSimulatorModel {
+        guard let recognizer, recognizer.supportsOnDeviceRecognition else {
+          unavailable()
+          return
+        }
+        let status = await withCheckedContinuation { c in
+          SFSpeechRecognizer.requestAuthorization { c.resume(returning: $0) }
+        }
+        guard v == epoch else { return }
+        guard status == .authorized, recognizer.isAvailable else {
+          unavailable()
+          return
+        }
       }
       let permitted = await AVAudioApplication.requestRecordPermission()
       guard v == epoch else { return }
-      guard permitted, recognizer.isAvailable, recognizer.supportsOnDeviceRecognition else {
+      guard permitted else {
         unavailable()
         return
       }
@@ -197,65 +222,180 @@ final class Voice: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerDelegate 
         unavailable()
         return
       }
-      let req = SFSpeechAudioBufferRecognitionRequest()
-      req.requiresOnDeviceRecognition = true
-      req.shouldReportPartialResults = true
-      req.contextualStrings = ["切换镜头", "点哪里", "下一步", "摄像头", "麦克风", "画面关了"]
       activate(recording: true) { [self] ok in
         guard ok, UIApplication.shared.applicationState == .active else {
-          self.unavailable()
+          unavailable()
           return
         }
-        self.startInput(recognizer, req, v)
+        startInput(v)
       }
     }
   }
-  private func startInput(
-    _ recognizer: SFSpeechRecognizer, _ req: SFSpeechAudioBufferRecognitionRequest, _ v: Int
-  ) {
+
+  #if DEBUG
+    private func startSample(_ fixture: DebugFixture, _ v: Int) {
+      if fixture == .voiceSilence {
+        beginCapture(sampleRate: 16_000, v)
+        return
+      }
+      guard let sample = DebugFixture.audioSample() else {
+        unavailable()
+        return
+      }
+      beginCapture(sampleRate: sample.rate, v)
+      Task {
+        do { try await Task.sleep(for: .seconds(2.5)) } catch { return }
+        guard v == epoch else { return }
+        let size = 1024
+        for start in stride(from: 0, to: sample.samples.count, by: size) {
+          receive(Array(sample.samples[start..<min(start + size, sample.samples.count)]), v)
+        }
+        if fixture == .voiceSample {
+          for _ in 0..<31 {
+            guard v == epoch else { return }
+            try? await Task.sleep(for: .milliseconds(100))
+            receive(Array(repeating: 0, count: Int(sample.rate / 10)), v)
+          }
+        }
+      }
+    }
+  #endif
+
+  private func startInput(_ v: Int) {
     do {
       engine = AVAudioEngine()
       let node = engine.inputNode
       let format = node.outputFormat(forBus: 0)
-      guard format.channelCount > 0, format.sampleRate > 0 else {
+      guard format.channelCount > 0, format.sampleRate > 0,
+        format.commonFormat == .pcmFormatFloat32, !format.isInterleaved
+      else {
         unavailable()
         return
       }
-      request = req
-      node.installTap(onBus: 0, bufferSize: 1024, format: format) { b, _ in req.append(b) }
+      node.installTap(onBus: 0, bufferSize: 1024, format: format) {
+        @Sendable [weak self] buffer, _ in
+        guard let channel = buffer.floatChannelData?[0] else { return }
+        // The audio engine can reuse its buffer as soon as the tap returns.
+        let block = Array(UnsafeBufferPointer(start: channel, count: Int(buffer.frameLength)))
+        DispatchQueue.main.async { [weak self] in self?.receive(block, v) }
+      }
       installed = true
-      task = recognizer.recognitionTask(with: req, resultHandler: handler(v))
       try engine.start()
-      phase = .listening
-      schedule(v, delay: 12)
+      beginCapture(sampleRate: format.sampleRate, v)
     } catch { unavailable() }
   }
-  private func handler(_ v: Int) -> (SFSpeechRecognitionResult?, Error?) -> Void {
-    return { [weak self] result, error in
-      let line = result?.bestTranscription.formattedString
-      let final = result?.isFinal == true
-      Task { @MainActor in
-        guard let self, self.epoch == v else { return }
-        if let line, !line.isEmpty { self.partial = line }
-        if final || error != nil {
-          self.commit()
+
+  private func beginCapture(sampleRate: Double, _ v: Int) {
+    input = SpeechInput(sampleRate: sampleRate)
+    phase = .listening
+    timeout = Task {
+      do {
+        try await Task.sleep(for: .seconds(12))
+        guard epoch == v else { return }
+        if input?.heardSpeech == true || input?.startingToSpeak == true {
+          try await Task.sleep(for: .seconds(18))
+        }
+        guard epoch == v else { return }
+        finishListening()
+      } catch { return }
+    }
+  }
+
+  private func receive(_ block: [Float], _ v: Int) {
+    guard v == epoch, phase == .listening else { return }
+    if input?.append(block) == true { finishListening() }
+  }
+
+  func finishListening() {
+    guard phase == .listening, let input else { return }
+    // Detach the tap and release the microphone before decoding. Old callbacks
+    // cannot close the review sheet or replace the next question.
+    stop()
+    guard input.heardSpeech else {
+      onIncomplete?("")
+      return
+    }
+    phase = .transcribing
+    let v = epoch
+    decoding = Task {
+      let audio = await Task.detached(priority: .userInitiated) { input.converted() }.value
+      guard v == epoch else { return }
+      guard let audio else {
+        unavailable()
+        return
+      }
+      #if DEBUG
+        // Without the optional model, isolate tests from system speech permissions.
+        if DebugFixture.current == .voiceSample && !useSimulatorModel {
+          result("给家人看看花", final: true, failed: false, v)
           return
         }
-        self.schedule(v, delay: 1.6)
+        if DebugFixture.current == .voiceDelayed {
+          // Simulate a final response arriving after the user cancelled decoding.
+          Task {
+            try? await Task.sleep(for: .seconds(2))
+            result("我想看花", final: true, failed: false, v)
+          }
+          return
+        }
+        if DebugFixture.current == .voicePartial {
+          result("怎么切换", final: false, failed: false, v)
+          result(nil, final: false, failed: true, v)
+          return
+        }
+        if DebugFixture.current == .voiceFailure {
+          result(nil, final: false, failed: true, v)
+          return
+        }
+      #endif
+      #if targetEnvironment(simulator) && canImport(whisper)
+        if useSimulatorModel {
+          let line = await SimulatorSpeech.shared.decode(audio)
+          result(line, final: true, failed: line == nil, v)
+          return
+        }
+      #endif
+      transcribe(audio, v)
+    }
+  }
+
+  private func transcribe(_ audio: AVAudioPCMBuffer, _ v: Int) {
+    guard let recognizer, recognizer.isAvailable, recognizer.supportsOnDeviceRecognition else {
+      unavailable()
+      return
+    }
+    let req = SFSpeechAudioBufferRecognitionRequest()
+    req.requiresOnDeviceRecognition = true
+    req.shouldReportPartialResults = true
+    req.contextualStrings = ["切换镜头", "点哪里", "下一步", "摄像头", "麦克风", "画面关了"]
+    task = recognizer.recognitionTask(with: req) { [weak self] result, error in
+      let line = result?.bestTranscription.formattedString
+      let final = result?.isFinal == true
+      DispatchQueue.main.async { [weak self] in
+        self?.result(line, final: final, failed: error != nil, v)
       }
     }
-  }
-  private func schedule(_ v: Int, delay: Double) {
-    timeout?.cancel()
+    req.append(audio)
+    req.endAudio()
     timeout = Task {
-      do { try await Task.sleep(for: .seconds(delay)) } catch { return }
-      guard epoch == v else { return }
-      commit()
+      do { try await Task.sleep(for: .seconds(12)) } catch { return }
+      result(nil, final: false, failed: true, v)
     }
   }
-  func commit() {
-    let line = partial
+
+  private func result(_ line: String?, final: Bool, failed: Bool, _ v: Int) {
+    guard epoch == v, phase == .transcribing else { return }
+    let text = line?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    if !text.isEmpty { partial = text }
+    guard final || failed else { return }
+    let draft = partial
     stop()
-    onQuestion?(line)
+    if failed && draft.isEmpty {
+      onUnavailable?()
+    } else if failed || text.isEmpty {
+      onIncomplete?(draft)
+    } else {
+      onQuestion?(text)
+    }
   }
 }

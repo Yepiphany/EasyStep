@@ -55,6 +55,12 @@ enum Panel {
     menuFirst = prefs.bool(forKey: "menuFirst")
     voice.onPlay = { [weak self] in self?.credit($0.level) }
     voice.onQuestion = { [weak self] in self?.heard($0) }
+    voice.onIncomplete = { [weak self] text in
+      guard let self, self.active, self.panel == nil else { return }
+      self.show(.ask)
+      self.input = text
+      self.warning = text.isEmpty ? "没听清，请再说一次或打字。" : "只听清了一部分，请修改或重新说。"
+    }
     voice.onUnavailable = { [weak self] in
       self?.show(.help)
       self?.warning = "本机语音识别不可用，请点选或打字。"
@@ -328,14 +334,14 @@ enum Panel {
   func tapOrb() {
     guard active, !busy else { return }
     switch voice.phase {
-    case .preparing, .listening, .waiting: invalidate()
+    case .preparing, .listening, .transcribing, .waiting: invalidate()
     default:
       if lesson.topic == .free && hint == nil { show(.help) } else { playGuide() }
     }
   }
   func longPress() {
     guard active, !busy, panel == nil else { return }
-    if [.listening, .preparing, .waiting].contains(voice.phase) {
+    if [.listening, .preparing, .transcribing, .waiting].contains(voice.phase) {
       invalidate()
       return
     }
@@ -371,10 +377,6 @@ enum Panel {
   func heard(_ text: String) {
     guard active, panel == nil else { return }
     let q = Question(text, lesson)
-    if text.isEmpty {
-      present(Hint("没听清，请再说一次。"))
-      return
-    }
     if let tag = Question.localBoundary(text) {
       answer(tag)
       return

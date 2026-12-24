@@ -65,9 +65,9 @@ struct TutorOrb: View {
   }
   private var ring: Color {
     switch phase {
-    case .listening, .preparing: Color(rgb: 0x25E879)
+    case .listening: Color(rgb: 0x25E879)
     case .speaking: Color(rgb: 0x359DFF)
-    case .waiting: .white
+    case .preparing, .transcribing, .waiting: .white
     case .idle: .clear
     }
   }
@@ -75,6 +75,7 @@ struct TutorOrb: View {
     switch phase {
     case .preparing: "准备提问，轻点取消"
     case .listening: "正在听，轻点取消"
+    case .transcribing: "正在转成文字，轻点取消"
     case .waiting: "等待回答，轻点取消"
     case .speaking: "正在播放，轻点重听"
     case .idle:
@@ -94,7 +95,7 @@ struct TutorOrb: View {
       .shadow(color: .black.opacity(0.3), radius: 5)
       .overlay {
         Circle().stroke(
-          ring, style: StrokeStyle(lineWidth: 3, dash: phase == .waiting ? [4, 5] : [])
+          ring, style: StrokeStyle(lineWidth: 3, dash: ring == .white ? [4, 5] : [])
         )
         .padding(reduced || !pulse ? -3 : -7)
         .shadow(color: ring, radius: 5).shadow(color: ring, radius: 9)

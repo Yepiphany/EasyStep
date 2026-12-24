@@ -15,6 +15,9 @@ import XCTest
       "testCameraDenied": "denied", "testCameraRollback": "cameraLost",
       "testVoiceFallback": "voiceUnavailable", "testSaveFailure": "saveFailure",
       "testStatistics": "statistics",
+      "testListening": "voiceSample", "testRecognizerError": "voiceFailure",
+      "testIncompleteSpeech": "voicePartial", "testCancelledSpeech": "voiceDelayed",
+      "testSpeechSilence": "voiceSilence",
     ]
     if let test = fixtures.first(where: { name.contains($0.key) }) {
       app.launchEnvironment["EASYSTEP_FIXTURE"] = test.value
@@ -100,6 +103,81 @@ import XCTest
     tap("T1")
     tap("用样例画面")
     assertGuide("请点右下角的双箭头，给家人看看花。", target: "flip")
+  }
+  func testListeningPauseThenReview() async throws {
+    tap("T3")
+    let tutor = control("tutor")
+    tutor.press(forDuration: 1.05)
+    // The fixture starts the clip 2.5 seconds into capture, then feeds silence.
+    try await wait(3.6)
+    XCTAssertEqual(tutor.label, "正在听，轻点取消")
+    XCTAssertTrue(app.staticTexts["核对问题"].waitForExistence(timeout: 20))
+    picture("停顿后核对语音")
+    let question = app.staticTexts.matching(
+      NSPredicate(format: "label CONTAINS '家人' OR label CONTAINS '右下角'"))
+    XCTAssertTrue(question.firstMatch.exists)
+    XCTAssertTrue(app.buttons["确认发送"].exists)
+    tap("取消")
+    assertQuietPractice()
+  }
+  func testListeningSurvivesReleaseAndCancels() async throws {
+    tap("T3")
+    let tutor = control("tutor")
+    tutor.press(forDuration: 1.05)
+    XCTAssertTrue(tutor.wait(for: \.label, toEqual: "正在听，轻点取消", timeout: 2))
+    try await wait(1.9)
+    XCTAssertTrue(control("说完了").isHittable)
+    picture("松手后正在听")
+    tutor.tap()
+    try await wait(4)
+    assertQuietPractice()
+    XCTAssertFalse(app.buttons["说完了"].exists)
+    XCTAssertFalse(app.staticTexts["核对问题"].exists)
+  }
+  func testRecognizerErrorAfterFinish() async throws {
+    tap("T3")
+    control("tutor").press(forDuration: 1.05)
+    try await wait(2.6)
+    tap("说完了")
+    XCTAssertTrue(app.staticTexts["本机语音识别不可用，请点选或打字。"].waitForExistence(timeout: 5))
+    XCTAssertTrue(control("语音提问").isHittable)
+    tap("自己提问")
+    XCTAssertTrue(app.buttons["核对问题"].exists)
+  }
+  func testIncompleteSpeechCanBeEdited() async throws {
+    tap("T3")
+    control("tutor").press(forDuration: 1.05)
+    try await wait(2.6)
+    tap("说完了")
+    XCTAssertTrue(app.staticTexts["只听清了一部分，请修改或重新说。"].waitForExistence(timeout: 5))
+    tap("核对问题")
+    XCTAssertTrue(app.staticTexts["怎么切换"].exists)
+    XCTAssertTrue(app.buttons["确认发送"].exists)
+  }
+  func testCancelledSpeechIgnoresLateResult() async throws {
+    tap("T3")
+    control("tutor").press(forDuration: 1.05)
+    try await wait(2.6)
+    tap("说完了")
+    XCTAssertTrue(app.staticTexts["正在转成文字"].waitForExistence(timeout: 1))
+    tap("取消")
+    try await wait(2.2)
+    assertQuietPractice()
+    XCTAssertFalse(app.staticTexts["核对问题"].exists)
+  }
+  func testSpeechSilenceDoesNotSubmit() async throws {
+    tap("T3")
+    control("tutor").press(forDuration: 1.05)
+    tap("说完了")
+    XCTAssertTrue(app.staticTexts["没听清，请再说一次或打字。"].waitForExistence(timeout: 3))
+    XCTAssertFalse(app.buttons["确认发送"].exists)
+    tap("语音提问")
+    try await wait(9)
+    XCTAssertTrue(control("说完了").isHittable)
+    XCTAssertTrue(app.staticTexts["没听清，请再说一次或打字。"].waitForExistence(timeout: 5))
+    tap("语音提问")
+    tap("取消")
+    assertQuietPractice()
   }
   func testVoiceFallbackInFreePractice() {
     tap("T3")

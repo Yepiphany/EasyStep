@@ -61,6 +61,24 @@ struct CallPage: View {
             .position(x: w * 0.796, y: firstRow + rowHeight * 1.5)
           }
           TutorOrb(width: w, minY: top + 40, maxY: firstRow - 16)
+          if app.voice.phase == .listening || app.voice.phase == .transcribing {
+            HStack(spacing: 12) {
+              if app.voice.phase == .listening {
+                Text("正在听").fontWeight(.medium)
+                Button("说完了") { app.voice.finishListening() }
+                  .padding(.horizontal, 16).frame(minHeight: 48)
+                  .background(Color.pine, in: Capsule())
+              } else {
+                ProgressView().tint(.white)
+                Text("正在转成文字")
+              }
+              Button("取消") { app.tapOrb() }.frame(minWidth: 50, minHeight: 48)
+            }
+            .font(.system(size: app.large ? 21 : 18, weight: .semibold))
+            .foregroundStyle(.white).padding(.horizontal, 18).padding(.vertical, 8)
+            .background(.black.opacity(0.82), in: Capsule())
+            .position(x: w / 2, y: h * 0.59)
+          }
         }
       }
       .frame(width: w, height: h).clipped()
