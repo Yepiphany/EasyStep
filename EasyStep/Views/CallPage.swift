@@ -87,41 +87,52 @@ struct CallPage: View {
         .accessibilityLabel("通话加号，练习中不可用")
     }.font(.system(size: 21)).foregroundStyle(.white).padding(.horizontal, 6).shadow(radius: 3)
   }
-  func pane(own: Bool, w: CGFloat, h: CGFloat, small: Bool) -> some View {
+  @ViewBuilder func pane(own: Bool, w: CGFloat, h: CGFloat, small: Bool) -> some View {
     let a = app.lesson
-    return Button {
-      app.auxiliary("swap")
-    } label: {
-      ZStack {
-        if !own {
-          RadialGradient(
-            colors: [Color(rgb: 0x748784), Color(rgb: 0x364946)], center: .init(x: 0.79, y: 0.25),
-            startRadius: 0, endRadius: h * 0.86)
-          Image(systemName: "person.crop.circle.fill").resizable().scaledToFit().foregroundStyle(
-            .white.opacity(0.57)
-          )
-          .frame(width: w * (small ? 0.54 : 0.38))
-          .offset(y: h * 0.032)
-        } else if !a.on {
-          Color(rgb: 0x222426)
-          VStack(spacing: 5) {
-            Image(systemName: "video.slash").font(.title3)
-            Text("画面已关").font(.system(size: small ? 15 : 20, weight: .medium)).minimumScaleFactor(
-              0.7)
-          }.foregroundStyle(.white)
-        } else if a.live {
-          CameraFeed(preview: app.preview, effect: app.clean)
-        } else {
-          Image(a.art + (app.clean ? "CleanFrame" : "Frame")).resizable().scaledToFill()
-        }
-      }.frame(width: w, height: h).clipShape(.rect(cornerRadius: small ? 10 : 0))
-        .overlay {
-          if small { RoundedRectangle(cornerRadius: 10).stroke(.white.opacity(0.32), lineWidth: 1) }
-        }
-        .contentShape(Rectangle())
+    let description = own ? "\(a.source)，\(a.direction)" : "模拟对方画面"
+    let feed = ZStack {
+      if !own {
+        RadialGradient(
+          colors: [Color(rgb: 0x748784), Color(rgb: 0x364946)], center: .init(x: 0.79, y: 0.25),
+          startRadius: 0, endRadius: h * 0.86)
+        Image(systemName: "person.crop.circle.fill").resizable().scaledToFit().foregroundStyle(
+          .white.opacity(0.57)
+        )
+        .frame(width: w * (small ? 0.54 : 0.38))
+        .offset(y: h * 0.032)
+      } else if !a.on {
+        Color(rgb: 0x222426)
+        VStack(spacing: 5) {
+          Image(systemName: "video.slash").font(.title3)
+          Text("画面已关").font(.system(size: small ? 15 : 20, weight: .medium)).minimumScaleFactor(
+            0.7)
+        }.foregroundStyle(.white)
+      } else if a.live {
+        CameraFeed(preview: app.preview, effect: app.clean)
+      } else {
+        Image(a.art + (app.clean ? "CleanFrame" : "Frame")).resizable().scaledToFill()
+      }
+    }.frame(width: w, height: h).clipShape(.rect(cornerRadius: small ? 10 : 0))
+      .overlay {
+        if small { RoundedRectangle(cornerRadius: 10).stroke(.white.opacity(0.32), lineWidth: 1) }
+      }
+      .contentShape(Rectangle())
+    if small {
+      Button {
+        app.auxiliary("swap")
+      } label: {
+        feed
+      }
+      .accessibilityLabel("\(description)，轻点交换大小窗")
+      .accessibilityIdentifier("inset")
+    } else {
+      feed
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isImage)
+        .accessibilityLabel(description)
+        .accessibilityIdentifier("mainFeed")
     }
-    .accessibilityLabel(own ? "\(a.source)，\(a.direction)，轻点交换大小窗" : "模拟对方画面，轻点交换大小窗")
-    .accessibilityIdentifier(small ? "inset" : "mainFeed")
   }
 
   func keyButton(

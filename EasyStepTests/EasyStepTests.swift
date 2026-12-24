@@ -37,6 +37,24 @@ import XCTest
     add(attachment)
   }
   func wait(_ seconds: Double = 0.52) async throws { try await Task.sleep(for: .seconds(seconds)) }
+  func testOnlyInsetSwapsFeeds() {
+    tap("T1")
+    tap("用样例画面")
+    let main = app.images["mainFeed"]
+    let center = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
+    XCTAssertFalse(app.buttons["mainFeed"].exists)
+    XCTAssertEqual(main.label, "模拟对方画面")
+    center.tap()
+    XCTAssertEqual(main.label, "模拟对方画面")
+    XCTAssertTrue(control("inset").label.contains("前置"))
+    tap("inset")
+    XCTAssertTrue(main.label.contains("前置"))
+    center.tap()
+    XCTAssertTrue(main.label.contains("前置"))
+    XCTAssertTrue(control("inset").label.contains("模拟对方画面"))
+    tap("inset")
+    XCTAssertEqual(main.label, "模拟对方画面")
+  }
   func testGuided() async throws {
     _ = control("T1")
     picture("首页")
@@ -54,7 +72,7 @@ import XCTest
     XCTAssertFalse(control("flip").isEnabled)
     try await wait()
     tap("video")
-    XCTAssertTrue(control("mainFeed").label.contains("后置"))
+    XCTAssertTrue(app.images["mainFeed"].label.contains("后置"))
     XCTAssertEqual(control("mic").label, "麦克风已关")
     tap("flip")
     XCTAssertEqual(app.staticTexts["outcome"].label, "辅助完成")

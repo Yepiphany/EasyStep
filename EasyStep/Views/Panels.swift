@@ -81,7 +81,7 @@ struct PanelView: View {
         Toggle("长按先显示帮助菜单", isOn: $model.menuFirst).frame(minHeight: 52)
         Divider()
         Text("EasyStep 陪练").font(.headline)
-        Text("点按头像重听，长按提问，拖动换位置。点通话画面可以交换大小窗。")
+        Text("点按头像重听，长按提问，拖动换位置。点右上角的小窗可以交换大小窗。")
         Text(Classifier.configured ? "在线提问使用同济 DeepSeek。发送前请核对问题和练习状态。" : "未配置在线服务，可以使用固定帮助。")
           .foregroundStyle(Color.muted)
       case .pause:
