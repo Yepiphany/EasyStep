@@ -64,9 +64,6 @@ struct PanelView: View {
         RowAction("恢复画面", "cup.and.saucer") { app.choose(.recover, challenge: true) }
       case .source:
         Text(app.draft.goal).font(.headline)
-        Toggle(app.draft.challenge ? "自动朗读目标" : "自动朗读步骤", isOn: $model.automatic)
-          .frame(minHeight: 48)
-          .accessibilityIdentifier("lessonReading")
         RowAction("用样例画面", "photo") { app.begin(live: false) }.disabled(app.busy)
         RowAction("用本机镜头", "camera") { app.selectCamera() }.disabled(app.busy)
         Label("只练习，不拨号。画面只在本机显示。", systemImage: "checkmark.shield").foregroundStyle(Color.muted)
@@ -80,7 +77,6 @@ struct PanelView: View {
         }
       case .settings:
         Toggle("放大文字", isOn: $model.large).frame(minHeight: 52)
-        Toggle("语音引导", isOn: $model.automatic).frame(minHeight: 52)
         Toggle("长按先显示帮助菜单", isOn: $model.menuFirst).frame(minHeight: 52)
         Divider()
         Text("EasyStep 陪练").font(.headline)

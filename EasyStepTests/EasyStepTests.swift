@@ -87,7 +87,7 @@ import XCTest
     XCTAssertTrue(app.staticTexts["outcome"].waitForExistence(timeout: 4))
     XCTAssertEqual(app.staticTexts["outcome"].label, "通话已结束")
   }
-  private func assertGuide(_ line: String, target: String) {
+  private func assertGuide(_ line: String, target: String?) {
     let tutor = control("tutor")
     XCTAssertTrue(tutor.wait(for: \.label, toEqual: "正在播放，轻点重听", timeout: 4))
     XCTAssertEqual(tutor.value as? String, line)
@@ -95,29 +95,25 @@ import XCTest
       XCTAssertEqual(control(key).value as? String == "当前提示的按钮", key == target, key)
     }
   }
-  func testReadingPreferenceAfterRelaunch() {
-    tap("reading")
-    XCTAssertEqual(control("reading").label, "朗读关")
-    app.launchArguments.append("-keepTestPreferences")
+  func testAlwaysNarratesWithLegacyReadingOff() {
+    // Simulate the old saved preference via the launch argument defaults domain.
     app.terminate()
+    app.launchArguments += ["-read", "NO"]
     app.launch()
-    XCTAssertEqual(control("reading").label, "朗读关")
+    _ = control("T1")
+    XCTAssertFalse(app.buttons["reading"].exists)
+    tap("设置")
+    XCTAssertTrue(app.switches["放大文字"].firstMatch.exists)
+    XCTAssertFalse(app.switches["语音引导"].exists)
+    tap("关闭")
     tap("T1")
-    let toggle = app.switches["lessonReading"].firstMatch
-    XCTAssertTrue(toggle.waitForExistence(timeout: 4))
-    XCTAssertEqual(toggle.value as? String, "0")
-    toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
-    XCTAssertEqual(toggle.value as? String, "1")
+    XCTAssertFalse(app.switches["lessonReading"].exists)
     tap("用样例画面")
     assertGuide("请点右下角的双箭头，给家人看看花。", target: "flip")
     XCTAssertTrue(control("tutor").wait(for: \.label, toEqual: "EasyStep 陪练，轻点重听，长按提问", timeout: 7))
-    app.terminate()
-    app.launch()
-    XCTAssertEqual(control("reading").label, "朗读开")
-    tap("T2")
-    XCTAssertEqual(toggle.value as? String, "1")
-    tap("用样例画面")
-    assertGuide("请点右边的摄像头，打开画面。", target: "video")
+    tap("pause")
+    tap("重新开始")
+    assertGuide("请点右下角的双箭头，给家人看看花。", target: "flip")
   }
   func testAutomaticRecoveryGuide() {
     tap("T2")
@@ -137,9 +133,10 @@ import XCTest
   func testIndependentAndAssisted() async throws {
     tap("我想自己试")
     tap("恢复画面")
+    XCTAssertFalse(app.switches["lessonReading"].exists)
     tap("用样例画面")
+    assertGuide("请自己恢复画面，给家人看杯子，再切回自己。", target: nil)
     XCTAssertFalse(control("flip").isEnabled)
-    XCTAssertNotEqual(control("video").value as? String, "当前提示的按钮")
     tap("tutor")
     tap("video")
     tap("flip")
@@ -368,13 +365,12 @@ import XCTest
     XCTAssertEqual(app.staticTexts["outcome"].label, "辅助完成")
   }
   func testLargeTextAndTargets() async throws {
-    tap("reading")
     tap("设置")
     let large = app.switches["放大文字"].firstMatch
     large.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
     XCTAssertEqual(large.value as? String, "1")
     tap("关闭")
-    for key in ["T1", "T2", "reading", "我想自己试", "我的练习", "设置"] {
+    for key in ["T1", "T2", "我想自己试", "我的练习", "设置"] {
       let button = control(key)
       XCTAssertGreaterThanOrEqual(button.frame.width, 48, key)
       XCTAssertGreaterThanOrEqual(button.frame.height, 48, key)
@@ -383,7 +379,7 @@ import XCTest
     try app.performAccessibilityAudit(for: [.hitRegion, .textClipped])
     tap("T1")
     tap("用样例画面")
-    XCTAssertNotEqual(control("flip").value as? String, "当前提示的按钮")
+    assertGuide("请点右下角的双箭头，给家人看看花。", target: "flip")
     for key in ["mic", "speaker", "video", "hang", "effect", "flip", "tutor", "pause"] {
       let b = control(key)
       XCTAssertTrue(b.isHittable, key)
@@ -397,7 +393,7 @@ import XCTest
     try await wait(2)
     XCTAssertTrue(control("inset").label.contains("后置"))
     tap("flip")
-    XCTAssertEqual(app.staticTexts["outcome"].label, "无提示完成")
+    XCTAssertEqual(app.staticTexts["outcome"].label, "辅助完成")
   }
   func testOfflineMenuCredit() async throws {
     startRecovery()

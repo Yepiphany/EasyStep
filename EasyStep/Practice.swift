@@ -12,7 +12,6 @@ enum Panel {
   var panel: Panel?
   var lesson = Lesson()
   var draft = Lesson()
-  var automatic: Bool { didSet { defaults.set(automatic, forKey: "read") } }
   var large: Bool { didSet { defaults.set(large, forKey: "large") } }
   var menuFirst: Bool { didSet { defaults.set(menuFirst, forKey: "menuFirst") } }
   #if DEBUG
@@ -48,13 +47,10 @@ enum Panel {
     #if DEBUG
       if CommandLine.arguments.contains("-isolated") {
         prefs = UserDefaults(suiteName: "EasyStep.tests")!
-        if !CommandLine.arguments.contains("-keepTestPreferences") {
-          prefs.removePersistentDomain(forName: "EasyStep.tests")
-        }
+        prefs.removePersistentDomain(forName: "EasyStep.tests")
       }
     #endif
     defaults = prefs
-    automatic = (prefs.object(forKey: "read") as? Bool) ?? true
     large = prefs.bool(forKey: "large")
     menuFirst = prefs.bool(forKey: "menuFirst")
     voice.onPlay = { [weak self] in self?.credit($0.level) }
@@ -190,7 +186,7 @@ enum Panel {
       save()
     }
     runningSince = ProcessInfo.processInfo.systemUptime
-    if automatic { playGuide() }
+    playGuide()
   }
   func freeze() {
     if let now = runningSince { accumulated += ProcessInfo.processInfo.systemUptime - now }
@@ -235,7 +231,7 @@ enum Panel {
     started = false
     panel = nil
     route = showResult ? .result : .home
-    if automatic && showResult && outcome == .done { voice.say(Hint(lesson.result)) }
+    if showResult && outcome == .done { voice.say(Hint(lesson.result)) }
   }
   func retry(sample: Bool = false) {
     let live = lesson.live && !sample
@@ -259,7 +255,7 @@ enum Panel {
           self.commit(action)
         } else if rollback {
           self.notify("切换失败，已恢复原来的画面。")
-          if self.automatic && !self.lesson.challenge { self.playGuide() }
+          if !self.lesson.challenge { self.playGuide() }
         } else {
           if openHelp { self.panel = .help }
           self.ready()
@@ -310,7 +306,7 @@ enum Panel {
       return
     }
     save()
-    if automatic && !lesson.challenge { playGuide() }
+    if !lesson.challenge { playGuide() }
   }
   func auxiliary(_ path: String) {
     guard active, !busy else { return }

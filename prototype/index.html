@@ -17,7 +17,7 @@ aside button:hover,.text:hover,.listBtn:hover{background:#ffffff9c}.scenes{borde
 .page{padding:2px 20px 16px;display:flex;flex-direction:column;gap:14px;flex:1}
 .bar,.row,.between{display:flex;align-items:center;gap:8px}.between,.bar{justify-content:space-between}.bar{min-height:50px}.bar strong{font-size:1.06em}.bar button{color:var(--teal)}.tag{font-size:.82em;font-weight:600;display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:18px;background:var(--sea);color:var(--deep)}
 .text{color:var(--teal);border-radius:12px;min-height:48px}.primary,.outline,.soft,.danger{border-radius:18px;min-height:58px;padding:12px 16px;width:100%;font-size:1.055em;font-weight:650}.primary{background:var(--teal);color:white}.primary:hover{background:var(--deep)}.outline{border:1.5px solid #91afa4;color:#005746}.soft{background:#e6f4ee;color:var(--deep)}.danger{background:var(--red);color:white}.bad{color:var(--red)!important}.muted{color:var(--muted)}.center{text-align:center}.full{width:100%}.push{margin-top:auto}.stack{display:flex;flex-direction:column;gap:10px}.wrap{flex-wrap:wrap}.row>*{flex:1}.row svg{flex:none}
-.home{gap:14px}.home .bar{min-height:48px}.home .brand{font-size:1.19em;gap:7px}.bar .read{font-size:.92em;padding:0 7px}.home h2{font-size:1.69em;font-weight:700;margin:3px 0 0;line-height:1.3}
+.home{gap:14px}.home .bar{min-height:48px}.home .brand{font-size:1.19em;gap:7px}.home h2{font-size:1.69em;font-weight:700;margin:3px 0 0;line-height:1.3}
 .course{display:flex;flex-direction:column;align-items:start;justify-content:space-between;position:relative;isolation:isolate;width:100%;min-height:clamp(155px,20dvh,193px);border-radius:26px;padding:21px 20px 19px;text-align:left;overflow:hidden;background:#dcf1e6;gap:14px}
 .course.second{background:#ffedd2}.course .art{position:absolute;z-index:-1;right:-4px;bottom:0;width:52%;max-height:100%;pointer-events:none}.course strong{font-size:1.33em;line-height:1.36;letter-spacing:-.02em;font-weight:700}.start{display:grid;place-items:center;background:var(--teal);color:white;border-radius:50%;width:48px;height:48px}.second .start{background:#90451b}.course:hover .start{filter:brightness(.9)}.second strong{color:#643718}
 .listBtn{display:flex;align-items:center;gap:12px;justify-content:start;text-align:left;border:1.3px solid var(--line);border-radius:19px;background:white;padding:14px 13px;width:100%;min-height:58px}.listBtn>span:not(.disc){flex:1}.listBtn strong{display:block;font-size:1.06em}.listBtn>svg:last-child{margin-left:auto;color:#487268}.disc{width:44px;height:44px;display:grid;place-items:center;flex:none;background:#e5f4ed;border-radius:50%;color:var(--teal)}
@@ -36,10 +36,8 @@ aside button:hover,.text:hover,.listBtn:hover{background:#ffffff9c}.scenes{borde
 .big .start{flex:none}
 .off span{text-align:center;text-wrap:balance}
 .big .home .bar .brand{font-size:22px}
-.big .home .bar .read{padding:0;font-size:.86em}
 @media(max-width:360px){
  #phone.big .home .bar .brand{font-size:18px;gap:4px}
- #phone.big .home .bar .read{font-size:.84em}
  #phone.big .home .bottomBar{flex-direction:row;flex-wrap:nowrap}
  #phone.big .home .bottomBar button{font-size:.89em}
  #phone.big .off span{font-size:1em}
@@ -64,10 +62,8 @@ aside button:hover,.text:hover,.listBtn:hover{background:#ffffff9c}.scenes{borde
 #phone .sheet .listBtn:hover,#phone .listBtn:hover{background:#f6fbf8;border-color:#8aafa1}
 #phone .primary:hover{background:#005747}
 #phone .outline:hover,#phone .soft:hover{background:#daeee4}
-#phone .read:focus-visible{outline-offset:0}
 #phone .sheet .examples button{font-size:1em}
 #phone .bar .tag{font-size:.9em}
-#phone .bar .read{font-size:.95em}
 #phone .sheet button{min-width:44px}
 #phone .sheet .toggle{min-height:56px}
 #phone .sheet .listBtn{border-color:#c5d8cd}
@@ -223,7 +219,7 @@ const direction=()=>!r.on?'画面已关闭':r.back?'后置画面':'前置画面'
 const sound=()=>r.mute?'麦克风已关':'麦克风已开'
 const lex={exit:'未完成',changed:'已换目标',restart:'重新开始',hang:'已挂断',limited:'设备受限',interrupted:'系统中断'}
 const result=o=>o.end!=='done'?lex[o.end]:(o.high||o.other)?'辅助完成':o.c?(o.t===2?'独立恢复':'独立切换'):'无提示完成'
-let page='home', modal='', r=null, hint=null, big=false, auto=true, offline=false, waiting=false, generation=0, promptText='', oldFocus='', clock=0, announceTimer, speechID=0, fixture=false, moving=false, failure=false, lastAction='', alt='home', noSave=false
+let page='home', modal='', r=null, hint=null, big=false, offline=false, waiting=false, generation=0, promptText='', oldFocus='', clock=0, announceTimer, speechID=0, fixture=false, moving=false, failure=false, lastAction='', alt='home', noSave=false
 const db='easy-step.prototype.6'
 let logs=[]
 try{logs=JSON.parse(localStorage.getItem(db)||'[]');if(!Array.isArray(logs))logs=[]}catch{logs=[];noSave=true}
@@ -303,10 +299,10 @@ function guideLine(){
  if(r.back)return r.last==='flip'?'请再点一次右下角的双箭头，切回自己。':'请点右下角的双箭头，切回自己。'
  return '请点右下角的双箭头，给家人看看花。'
 }
-function guide(force=false){
+function guide(){
  if(page!=='sim'||modal||waiting)return
  const text=hint?.text||guideLine()
- if(force||auto||hint)say(text,hint?.level??(r.c?0:3))
+ say(text,hint?.level??(r.c?0:3))
 }
 async function askByVoice(){
  if(page!=='sim'||modal||waiting)return
@@ -339,10 +335,10 @@ async function askByVoice(){
    const q=e.results[0]?.[0]?.transcript?.trim().slice(0,120)
    stopListening()
    if(!q){showHint(0,'没听清，请再说一次。');return}
-   if(/再说一遍|重播|再说一次/.test(q)){guide(true);return}
+   if(/再说一遍|重播|再说一次/.test(q)){guide();return}
    if(/点哪里|点哪儿|按哪个/.test(q)){teach(3);return}
    if(/下一步|接下来/.test(q)){teach(2);return}
-   if(/继续练习|继续原任务/.test(q)){r.keep=false;clearHint();draw();guide(true);return}
+   if(/继续练习|继续原任务/.test(q)){r.keep=false;clearHint();draw();guide();return}
    respond(q)
   }
   recognition.onerror=e=>{
@@ -390,7 +386,7 @@ function flags(){return toggle('big','放大文字',big)+toggle('offline','模�
 function scenes(){return [['mute','MicOff','误关麦克风'],['wait','MessageCircleQuestion','黑屏求助'],['rear','ScanLine','手机转动'],['challenge','Flag','独立挑战']].map(([k,i,t])=>btn('scene-'+k,ic(i)+t+ic('ChevronRight',17),'')).join('')}
 function home(){
  return `<div class="page home">
- <header class="bar">${brand}${btn('sound',ic(auto?'Volume2':'VolumeOff',21)+`朗读${auto?'开':'关'}`,'read',`aria-pressed="${auto}"`)}</header>
+ <header class="bar">${brand}</header>
  <h2>模拟视频通话</h2>
  ${btn('t1',`${flowers}<strong>给家人看花</strong><span class="start">${ic('ArrowRight',25)}</span>`,'course')}
  ${btn('t2',`${offArt}<strong>重新打开画面</strong><span class="start">${ic('ArrowRight',25)}</span>`,'course second')}
@@ -530,7 +526,7 @@ function sheet(){
  case 'challenge':
  head='我想自己试';body=`${item('c1','BookOpen','切换镜头')}${item('c2','CupSoda','恢复画面')}`;break
  case 'options':
- head='设置';body=`${flags()}${toggle('sound','语音引导',auto)}<h3>情境演示</h3><div class="scenes">${scenes()}</div>`;break
+ head='设置';body=`${flags()}<h3>情境演示</h3><div class="scenes">${scenes()}</div>`;break
  case 'pause':
  head='已暂停';exit='resume'
  body=`${btn('resume','继续练习','primary')}${btn('restart','重新开始','outline')}${r.live?btn('fault','模拟镜头故障','soft'):''}${btn('exit','结束练习','bad')}`;break
@@ -636,11 +632,10 @@ let lock=0
 function click(a){
  if(!a)return
  if(a==='stopRead'){silence();return}
- if(a==='big'||a==='offline'||a==='sound'){
+ if(a==='big'||a==='offline'){
  if($('#question'))promptText=$('#question').value
  if(a==='big')big=!big
  if(a==='offline')offline=!offline
- if(a==='sound'){auto=!auto;silence();if(auto)say('语音引导已开启。')}
  draw();return
  }
  if(a.startsWith('nav-')){go(a.slice(4));return}
@@ -662,7 +657,7 @@ function click(a){
  if(a==='flip'){
  r.back=!r.back;r.last='flip'
  if(r.back)r.seen=true
- else if(r.seen){finish('done');if(auto)say(result(r),false);return}
+ else if(r.seen){finish('done');say(result(r));return}
  }
  draw();announce(a==='mute'?sound():direction());if(!r.c)guide();return
  }
@@ -672,7 +667,7 @@ function click(a){
  case 'live':show('permit');break
  case 'sample':case 'allow':begin(pending.t,pending.c,a==='allow');break
  case 'hide':hide();break
- case 'replay':if(performance.now()>=skipUntil){if(asking)silence();else guide(true)}break
+ case 'replay':if(performance.now()>=skipUntil){if(asking)silence();else guide()}break
  case 'askLive':modal='';call.acceptHelp=true;draw();askByVoice();break
  case 'swap':call.swap=!call.swap;draw();announce(call.swap?'自己的画面已放大':'自己的画面已缩小');break
  case 'speaker':call.speaker=!call.speaker;draw();announce(call.speaker?'扬声器已开':'扬声器已关');break
@@ -688,7 +683,7 @@ function click(a){
  case 'retry':pick(r.t,r.c);break
  case 'help':failure=false;show('help');break
  case 'fixed':clearHint();failure=false;show('fixed');break
- case 'readGoal':clearHint();modal='';draw();guide(true);break
+ case 'readGoal':clearHint();modal='';draw();guide();break
  case 'cancelWait':case 'clear':
   if(a==='cancelWait'&&performance.now()<skipUntil)break
   clearHint();modal='';draw();break

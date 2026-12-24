@@ -99,17 +99,6 @@ struct Home: View {
             .accessibilityHidden(true)
           Text("EasyStep").font(.system(size: 22, weight: .bold)).tracking(-0.7)
           Spacer(minLength: 0)
-          Button {
-            app.automatic.toggle()
-            if app.automatic { app.voice.say(Hint("语音引导已开启。")) } else { app.voice.stop() }
-          } label: {
-            Label(
-              app.automatic ? "朗读开" : "朗读关",
-              systemImage: app.automatic ? "speaker.wave.2" : "speaker.slash"
-            )
-            .font(.headline).foregroundStyle(Color.pine).frame(minWidth: 48, minHeight: 48)
-            .contentShape(Rectangle())
-          }.accessibilityIdentifier("reading")
         }
         Text("模拟视频通话").font(.largeTitle.bold()).padding(.top, g.size.height > 720 ? 22 : 5).padding(
           .bottom, 6
