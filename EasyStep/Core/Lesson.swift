@@ -1,9 +1,16 @@
 import Foundation
 
-enum Topic: String, Codable {
+enum Topic: String, Codable, CaseIterable {
   case flip = "T1"
   case recover = "T2"
-  var name: String { self == .flip ? "切换镜头" : "恢复并切换" }
+  case free = "T3"
+  var name: String {
+    switch self {
+    case .flip: "切换镜头"
+    case .recover: "恢复并切换"
+    case .free: "自由练习"
+    }
+  }
 }
 enum Outcome: String, Codable {
   case active, done, quit, changed, limited, interrupted, restart, hung
@@ -41,7 +48,11 @@ struct Lesson: Codable, Identifiable {
   var direction: String { !on ? "画面已关闭" : rear ? "后置画面" : "前置画面" }
   var object: String { !challenge ? "花" : topic == .flip ? "书" : "杯子" }
   var art: String { !rear ? "Self" : (!challenge ? "Flower" : topic == .flip ? "Book" : "Cup") }
-  var goal: String { (topic == .recover ? "恢复画面，" : "") + "给家人看\(object)，再切回自己。" }
+  var goal: String {
+    if topic == .free { return "随时试试通话按钮。有问题可以点头像。" }
+    return (topic == .recover ? "恢复画面，" : "") + "给家人看\(object)，再切回自己。"
+  }
+  var mode: String { topic == .free ? topic.name : challenge ? "独立挑战" : "普通练习" }
   var eligible: Bool {
     live && topic == .recover && challenge
       && ![.active, .changed, .limited, .interrupted].contains(end)
@@ -54,6 +65,7 @@ struct Lesson: Codable, Identifiable {
     case .done:
       if !independent { return "辅助完成" }
       return challenge ? (topic == .flip ? "独立切换" : "独立恢复") : "无提示完成"
+    case .quit where topic == .free: return "已结束"
     case .changed: return "已换目标"
     case .limited: return "设备受限"
     case .interrupted: return "系统中断"
@@ -64,9 +76,9 @@ struct Lesson: Codable, Identifiable {
   }
   init(_ topic: Topic = .flip, challenge: Bool = false, live: Bool = false) {
     self.topic = topic
-    self.challenge = challenge
-    self.live = live
-    on = topic == .flip
+    self.challenge = topic != .free && challenge
+    self.live = topic != .free && live
+    on = topic != .recover
   }
   // Apply only after a new preview frame, or after the equivalent sample transition.
   mutating func apply(_ action: Control) {
@@ -83,11 +95,12 @@ struct Lesson: Codable, Identifiable {
       guard on else { return }
       rear.toggle()
       actions.append("flip")
-      if !rear { end = .done }
+      if !rear && topic != .free { end = .done }
     }
   }
   mutating func delivered(_ level: Int) { highest = max(highest, level) }
-  var guidance: Hint {
+  var guidance: Hint? {
+    guard topic != .free else { return nil }
     if keepOff { return on ? Hint("您可以点右边的摄像头，关掉画面。", 3, .camera) : Hint("画面已关，可以保持这样。", 1) }
     if challenge { return Hint(topic == .flip ? "请自己把书展示给家人，再切回自己。" : "请自己恢复画面，给家人看杯子，再切回自己。") }
     if last == "mute" || last == "unmute" {
@@ -121,10 +134,14 @@ struct Lesson: Codable, Identifiable {
     case .stay_off: keepOff = true
     case .show_item, .show_self, .restore:
       if keepOff { return Hint("想关着画面，还是展示东西？", 1, choices: true) }
-      if !on { return Hint(rear ? "打开后先看到物品。" : "打开后先看到自己。", 1) }
+      if !on {
+        if topic == .free { return teaching(3) }
+        return Hint(rear ? "打开后先看到物品。" : "打开后先看到自己。", 1)
+      }
       if intent == .show_item && rear { return Hint("已是后置，请看看物品在不在画面里。", 1) }
       if intent == .show_self && !rear { return Hint("已经是前置画面了。", 1) }
       if intent == .restore { return Hint("画面已经开着。", 1) }
+      if topic == .free { return teaching(3) }
       return Hint(rear ? "镜头朝向手机背面。" : "镜头朝向您。", 1)
     case .continue_task: return teaching(2)
     case .mute_effect, .what_changed: break

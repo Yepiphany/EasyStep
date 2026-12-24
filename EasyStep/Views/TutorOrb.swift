@@ -77,7 +77,9 @@ struct TutorOrb: View {
     case .listening: "正在听，轻点取消"
     case .waiting: "等待回答，轻点取消"
     case .speaking: "正在播放，轻点重听"
-    case .idle: "EasyStep 陪练，轻点重听，长按提问"
+    case .idle:
+      app.lesson.topic == .free && app.hint == nil
+        ? "EasyStep 陪练，轻点选问题，长按提问" : "EasyStep 陪练，轻点重听，长按提问"
     }
   }
   func bounded(_ p: CGPoint) -> CGPoint {

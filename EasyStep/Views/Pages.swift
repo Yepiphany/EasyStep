@@ -88,9 +88,52 @@ struct Page<Content: View>: View {
     }
   }
 }
+private struct PracticeCard: View {
+  let topic: Topic
+  let height: CGFloat
+  @Environment(\.dynamicTypeSize) private var size
+  @Environment(Practice.self) private var app
+
+  private var style: (title: String, artwork: String, text: Color, accent: Color, background: Color)
+  {
+    switch topic {
+    case .flip:
+      ("给家人看花", "Flowers", .ink, .pine, Color(rgb: 0xDCF1E6))
+    case .recover:
+      ("重新打开画面", "Restore", Color(rgb: 0x643718), Color(rgb: 0x90451B), Color(rgb: 0xFFEDD2))
+    case .free:
+      (topic.name, "FreePractice", Color(rgb: 0x453266), Color(rgb: 0x69499A), Color(rgb: 0xEFE8FC))
+    }
+  }
+
+  var body: some View {
+    Button {
+      app.choose(topic)
+    } label: {
+      VStack(alignment: .leading, spacing: 14) {
+        Text(style.title).font(.title2.bold()).foregroundStyle(style.text)
+        Image(systemName: "arrow.right").font(.title2.weight(.semibold))
+          .foregroundStyle(.white).frame(width: 48, height: 48)
+          .background(style.accent, in: .circle).accessibilityHidden(true)
+      }
+      .padding(.horizontal, 20).padding(.vertical, 12)
+      .frame(maxWidth: .infinity, minHeight: height, alignment: .leading)
+      .background(alignment: .bottomTrailing) {
+        if !size.isAccessibilitySize {
+          Image(style.artwork).resizable().scaledToFit()
+            .frame(maxWidth: height, maxHeight: height, alignment: .bottomTrailing)
+            .accessibilityHidden(true)
+        }
+      }
+      .background(style.background)
+      .clipShape(.rect(cornerRadius: 26)).contentShape(Rectangle())
+    }
+    .accessibilityIdentifier(topic.rawValue)
+  }
+}
+
 struct Home: View {
   @Environment(Practice.self) private var app
-  @Environment(\.dynamicTypeSize) private var size
   var body: some View {
     GeometryReader { g in
       Page {
@@ -104,36 +147,9 @@ struct Home: View {
           .bottom, 6
         )
         .accessibilityIdentifier("homeTitle")
-        ForEach([Topic.flip, .recover], id: \.self) { t in
-          let first = t == .flip
-          Button {
-            app.choose(t)
-          } label: {
-            VStack(alignment: .leading, spacing: 18) {
-              Text(first ? "给家人看花" : "重新打开画面")
-                .font(.title2.bold())
-                .foregroundStyle(first ? Color.ink : Color(rgb: 0x643718))
-              Image(systemName: "arrow.right").font(.title2.weight(.semibold))
-                .foregroundStyle(.white).frame(width: 48, height: 48)
-                .background(first ? Color.pine : Color(rgb: 0x90451b), in: .circle)
-            }
-            .padding(.horizontal, 20).padding(.vertical, 14)
-            .frame(
-              maxWidth: .infinity, minHeight: max(148, min(g.size.height * 0.235, 198)),
-              alignment: .leading
-            )
-            .background(alignment: .bottomTrailing) {
-              if !size.isAccessibilitySize {
-                Image(first ? "Flowers" : "Restore").resizable().scaledToFit()
-                  .frame(maxWidth: g.size.width * 0.455, maxHeight: 185, alignment: .bottomTrailing)
-                  .accessibilityHidden(true)
-              }
-            }
-            .background(first ? Color(rgb: 0xDCF1E6) : Color(rgb: 0xFFEDD2))
-            .clipShape(.rect(cornerRadius: 26)).contentShape(Rectangle())
-          }.accessibilityIdentifier(t.rawValue)
+        ForEach(Topic.allCases, id: \.self) { topic in
+          PracticeCard(topic: topic, height: max(120, min(192, (g.size.height - 270) / 3)))
         }
-        RowAction("我想自己试", "flag", challenge: true) { app.show(.challenge) }
         Spacer(minLength: 0)
         HStack {
           Button {
@@ -213,6 +229,7 @@ struct HistoryPage: View {
         ).disabled(list.isEmpty)
       }.font(.headline).frame(minHeight: 48)
       if app.history.failed { Text("记录未保存").foregroundStyle(Color.danger) }
+      RowAction("独立挑战", "flag", challenge: true) { app.show(.challenge) }
       if list.isEmpty {
         Spacer()
         VStack(spacing: 18) {
@@ -243,7 +260,7 @@ struct HistoryPage: View {
             HStack(alignment: .top) {
               DisclosureGroup {
                 Text(
-                  entry.source + " · " + (entry.challenge ? "独立挑战" : "普通练习")
+                  entry.source + " · " + entry.mode
                     + (entry.external ? " · 有人帮忙" : "")
                 )
                 .frame(maxWidth: .infinity, alignment: .leading).foregroundStyle(Color.muted)

@@ -137,23 +137,41 @@ import Foundation
     }
     for topic in [Topic.flip, .recover] {
       let challenge = Lesson(topic, challenge: true)
-      precondition(challenge.guidance.mark == nil && challenge.guidance.level == 0)
+      precondition(challenge.guidance?.mark == nil && challenge.guidance?.level == 0)
       var practice = Lesson(topic)
-      precondition(practice.guidance.mark == (topic == .flip ? .flip : .camera))
+      precondition(practice.guidance?.mark == (topic == .flip ? .flip : .camera))
       if !practice.on { practice.apply(.camera) }
       for action in [Control.mic, .flip, .camera, .mic, .camera] {
         practice.apply(action)
-        precondition(practice.guidance.level == 3)
-        precondition(practice.guidance.mark == (practice.on ? .flip : .camera))
+        precondition(practice.guidance?.level == 3)
+        precondition(practice.guidance?.mark == (practice.on ? .flip : .camera))
       }
       _ = practice.answer(.stay_off)
-      precondition(practice.guidance.mark == .camera)
+      precondition(practice.guidance?.mark == .camera)
       practice.apply(.camera)
-      precondition(practice.guidance.mark == nil)
+      precondition(practice.guidance?.mark == nil)
     }
     print("Passed automatic cue targets, privacy and independent challenge checks.")
+    var free = Lesson(.free)
+    precondition(free.on && !free.rear && free.guidance == nil && !free.eligible)
+    for action in [Control.flip, .flip, .flip, .camera, .mic, .camera, .flip] {
+      free.apply(action)
+      precondition(free.end == .active && free.highest == 0 && free.guidance == nil)
+    }
+    let freeQuestion = Question("静音了吗？", free)
+    precondition(freeQuestion.task == "T3" && freeQuestion.muted && freeQuestion.video == "front")
+    precondition(free.answer(.sound_status).line == "麦克风已关，画面不受影响。")
+    precondition(free.answer(.show_item).mark == .flip)
+    free.apply(.camera)
+    precondition(free.answer(.restore).mark == .camera)
+    precondition(free.guidance == nil)
+    free.end = .quit
+    let restoredFree = try JSONDecoder().decode(Lesson.self, from: JSONEncoder().encode(free))
+    precondition(restoredFree.topic == .free && restoredFree.result == "已结束")
+    precondition(ProgressSummary([restoredFree]).valid.isEmpty)
+    print("Passed free practice, question context, history and statistics checks.")
     var l = Lesson(.recover, challenge: true)
-    precondition(l.guidance.level == 0 && l.teaching(3).mark == .camera)
+    precondition(l.guidance?.level == 0 && l.teaching(3).mark == .camera)
     let q = Question("给她看杯子，可别把画面打开。", l)
     precondition(q.guarded(.restore) == nil)
     precondition(Question("我不想让她看见我。", l).guarded(.show_item) == nil)
@@ -174,6 +192,7 @@ import Foundation
     precondition(Set(stored.keys) == allowedFields)
     let copy = try JSONDecoder().decode(Lesson.self, from: data)
     precondition(copy.id == l.id && copy.keepOff)
-    print("Passed statistics, serialization, 14 stored field names, intent, privacy and input checks.")
+    print(
+      "Passed statistics, serialization, 14 stored field names, intent, privacy and input checks.")
   }
 }

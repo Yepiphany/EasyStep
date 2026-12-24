@@ -37,6 +37,87 @@ import XCTest
     add(attachment)
   }
   func wait(_ seconds: Double = 0.52) async throws { try await Task.sleep(for: .seconds(seconds)) }
+  private func assertQuietPractice() {
+    let tutor = control("tutor")
+    XCTAssertEqual(tutor.label, "EasyStep 陪练，轻点选问题，长按提问")
+    XCTAssertTrue((tutor.value as? String ?? "").isEmpty)
+    for key in ["video", "flip", "mic"] {
+      XCTAssertNotEqual(control(key).value as? String, "当前提示的按钮")
+    }
+  }
+  func testFreePractice() async throws {
+    let free = control("T3")
+    XCTAssertEqual(free.label, "自由练习")
+    XCTAssertFalse(app.buttons["我想自己试"].exists)
+    for key in ["T1", "T2"] {
+      let card = control(key)
+      XCTAssertEqual(card.frame.width, free.frame.width, accuracy: 1)
+      XCTAssertEqual(card.frame.height, free.frame.height, accuracy: 1)
+    }
+    picture("三项练习")
+    free.tap()
+    assertQuietPractice()
+    XCTAssertTrue(control("inset").label.contains("样例画面，前置"))
+    picture("自由练习")
+    tap("flip")
+    XCTAssertTrue(control("inset").label.contains("后置"))
+    try await wait()
+    tap("flip")
+    XCTAssertTrue(control("inset").label.contains("前置"))
+    tap("mic")
+    assertQuietPractice()
+    tap("tutor")
+    tap("直接选问题")
+    tap("静音了吗？")
+    assertGuide("麦克风已关，画面不受影响。", target: nil)
+    picture("自由练习回答")
+    tap("tutor")
+    assertGuide("麦克风已关，画面不受影响。", target: nil)
+    tap("video")
+    assertQuietPractice()
+    tap("tutor")
+    tap("告诉我点哪里")
+    assertGuide("请点“摄像头已关”。", target: "video")
+    tap("video")
+    assertQuietPractice()
+    tap("pause")
+    tap("继续练习")
+    assertQuietPractice()
+    tap("pause")
+    tap("重新开始")
+    assertQuietPractice()
+    tap("hang")
+    tap("再练一次")
+    assertQuietPractice()
+    tap("hang")
+    tap("记录 ›")
+    XCTAssertTrue(app.staticTexts["自由练习"].firstMatch.exists)
+    XCTAssertTrue(app.staticTexts["暂无记录"].exists)
+    tap("再练一次")
+    assertQuietPractice()
+    tap("hang")
+    tap("返回首页")
+    tap("T1")
+    tap("用样例画面")
+    assertGuide("请点右下角的双箭头，给家人看看花。", target: "flip")
+  }
+  func testVoiceFallbackInFreePractice() {
+    tap("T3")
+    control("tutor").press(forDuration: 1.05)
+    XCTAssertTrue(app.staticTexts["本机语音识别不可用，请点选或打字。"].waitForExistence(timeout: 3))
+    tap("自己提问")
+    tap("我不想让她看见我。")
+    XCTAssertTrue(app.staticTexts["自由练习 · 前置画面"].exists)
+    tap("在本机回答")
+    tap("保持关闭")
+    assertGuide("关画面不会挂断。", target: nil)
+    tap("video")
+    assertQuietPractice()
+    tap("tutor")
+    tap("继续自由练习")
+    assertQuietPractice()
+    XCTAssertFalse(control("flip").isEnabled)
+  }
   func testOnlyInsetSwapsFeeds() {
     tap("T1")
     tap("用样例画面")
@@ -149,13 +230,10 @@ import XCTest
     tap("flip")
     assertCompleted()
     tap("返回首页")
-    XCTAssertTrue(control("我想自己试").isHittable)
+    XCTAssertTrue(control("T3").isHittable)
   }
   func testIndependentAndAssisted() async throws {
-    tap("我想自己试")
-    tap("恢复画面")
-    XCTAssertFalse(app.switches["lessonReading"].exists)
-    tap("用样例画面")
+    startRecovery()
     assertGuide("请自己恢复画面，给家人看杯子，再切回自己。", target: nil)
     XCTAssertFalse(control("flip").isEnabled)
     tap("tutor")
@@ -185,9 +263,7 @@ import XCTest
     XCTAssertTrue(app.staticTexts["还没有记录"].waitForExistence(timeout: 3))
   }
   func testPrivacyAndFallback() async throws {
-    tap("我想自己试")
-    tap("恢复画面")
-    tap("用样例画面")
+    startRecovery()
     control("tutor").press(forDuration: 0.9)
     tap("自己提问")
     tap("我不想让她看见我。")
@@ -224,9 +300,7 @@ import XCTest
     tap("确认发送")
   }
   func testTimeoutAndStaleAnswer() async throws {
-    tap("我想自己试")
-    tap("恢复画面")
-    tap("用样例画面")
+    startRecovery()
     submitExample()
     XCTAssertTrue(app.staticTexts["AI 暂不可用，请直接选问题。"].waitForExistence(timeout: 8))
     picture("离线帮助")
@@ -262,8 +336,10 @@ import XCTest
     XCTAssertTrue(app.staticTexts["还没有记录"].waitForExistence(timeout: 4))
   }
   func startRecovery() {
-    tap("我想自己试")
+    tap("我的练习")
+    tap("独立挑战")
     tap("恢复画面")
+    XCTAssertFalse(app.switches["lessonReading"].exists)
     tap("用样例画面")
   }
   func finishRecovery() async throws {
@@ -386,7 +462,7 @@ import XCTest
     large.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
     XCTAssertEqual(large.value as? String, "1")
     tap("关闭")
-    for key in ["T1", "T2", "我想自己试", "我的练习", "设置"] {
+    for key in ["T1", "T2", "T3", "我的练习", "设置"] {
       let button = control(key)
       XCTAssertGreaterThanOrEqual(button.frame.width, 48, key)
       XCTAssertGreaterThanOrEqual(button.frame.height, 48, key)
@@ -454,9 +530,7 @@ import XCTest
   }
   func testOnline() async throws {
     try XCTSkipUnless(app.launchArguments.contains("-liveModel"), "需显式启用同济合成问句联调")
-    tap("我想自己试")
-    tap("恢复画面")
-    tap("用样例画面")
+    startRecovery()
     submitExample()
     let hasIntent = NSPredicate(format: "value == %@", "show_item")
     let result = XCTNSPredicateExpectation(

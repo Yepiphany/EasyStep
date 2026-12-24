@@ -119,7 +119,11 @@ enum Panel {
   }
   func choose(_ topic: Topic, challenge: Bool = false) {
     draft = Lesson(topic, challenge: challenge)
-    show(.source)
+    if topic == .free {
+      begin(live: false)
+    } else {
+      show(.source)
+    }
   }
   func selectCamera() {
     guard !busy else { return }
@@ -176,7 +180,7 @@ enum Panel {
     accumulated = 0
     runningSince = nil
     route = .call
-    if live && lesson.on { capture(rear: false, action: nil) } else { ready() }
+    if lesson.live && lesson.on { capture(rear: false, action: nil) } else { ready() }
   }
   func ready() {
     if !started {
@@ -317,15 +321,16 @@ enum Panel {
     guard active, !busy, panel == nil else { return }
     if let hint {
       voice.say(hint)
-    } else {
-      present(lesson.guidance)
+    } else if let guidance = lesson.guidance {
+      present(guidance)
     }
   }
   func tapOrb() {
     guard active, !busy else { return }
     switch voice.phase {
     case .preparing, .listening, .waiting: invalidate()
-    default: playGuide()
+    default:
+      if lesson.topic == .free && hint == nil { show(.help) } else { playGuide() }
     }
   }
   func longPress() {

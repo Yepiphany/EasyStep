@@ -6,7 +6,7 @@ struct PanelView: View {
   @State private var questionHeight: CGFloat?
   var heading: String {
     switch panel {
-    case .challenge: "我想自己试"
+    case .challenge: "独立挑战"
     case .settings: "设置"
     case .source: "选择画面"
     case .denied: "相机不可用"
@@ -81,19 +81,21 @@ struct PanelView: View {
         Divider()
         Text("EasyStep 陪练").font(.headline)
         Text("点按头像重听，长按提问，拖动换位置。点右上角的小窗可以交换大小窗。")
+        Text("自由练习时，助手只在您提问后回答。轻点头像选问题，回答后可轻点重听。")
         Text(Classifier.configured ? "在线提问使用同济 DeepSeek。发送前请核对问题和练习状态。" : "未配置在线服务，可以使用固定帮助。")
           .foregroundStyle(Color.muted)
       case .pause:
         Text(app.lesson.goal).font(.headline)
-        Text(app.lesson.source + " · " + (app.lesson.challenge ? "独立挑战" : "普通练习")).foregroundStyle(
-          Color.muted)
+        Text(app.lesson.source + " · " + app.lesson.mode).foregroundStyle(Color.muted)
         Action("继续练习") { app.resume() }
         Action("点选帮助", .soft) { app.resume(openHelp: true) }
         Action("重新开始", .outlined) { app.retry() }
         Action("结束练习", .danger) { app.show(.exit) }
       case .exit:
         Action("结束练习") { app.finish(.quit) }
-        Action("换个目标", .outlined) { app.finish(.changed) }
+        if app.lesson.topic != .free {
+          Action("换个目标", .outlined) { app.finish(.changed) }
+        }
         Action("继续练习", .plain) { app.resume() }
       case .fault:
         Action("重试") { app.resume() }
@@ -164,7 +166,7 @@ struct PanelView: View {
       }
     }
     if app.lesson.keepOff {
-      Action("继续原任务", .outlined) {
+      Action(app.lesson.topic == .free ? "继续自由练习" : "继续原任务", .outlined) {
         app.lesson.keepOff = false
         app.hint = nil
         app.show(nil)
