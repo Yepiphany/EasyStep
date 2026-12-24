@@ -44,6 +44,11 @@ import SwiftData
       }
       history.sort { $0.date > $1.date }
       try context.save()
+      #if DEBUG
+        if DebugFixture.current == .statistics && history.isEmpty {
+          for sample in DebugFixture.historyExamples() { write(sample) }
+        }
+      #endif
     } catch { failed = true }
   }
   func write(_ a: Lesson) {
@@ -60,6 +65,11 @@ import SwiftData
       } else {
         context.insert(SavedAttempt(id: uid, payload: data))
       }
+      #if DEBUG
+        if DebugFixture.current == .saveFailure && a.end != .active {
+          throw CocoaError(.fileWriteOutOfSpace)
+        }
+      #endif
       try context.save()
       if a.end != .active {
         history.removeAll { $0.id == uid }

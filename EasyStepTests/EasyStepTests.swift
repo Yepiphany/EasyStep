@@ -11,7 +11,15 @@ import XCTest
     {
       app.launchArguments.append("-liveModel")
     }
-    if name.contains("testPersistence") {
+    let fixtures = [
+      "testCameraDenied": "denied", "testCameraRollback": "cameraLost",
+      "testVoiceFallback": "voiceUnavailable", "testSaveFailure": "saveFailure",
+      "testStatistics": "statistics",
+    ]
+    if let test = fixtures.first(where: { name.contains($0.key) }) {
+      app.launchEnvironment["EASYSTEP_FIXTURE"] = test.value
+    }
+    if name.contains("testPersistence") || name.contains("testStatistics") {
       app.launchEnvironment["EASYSTEP_TEST_STORE"] = UUID().uuidString
     }
     app.launch()
@@ -47,6 +55,7 @@ import XCTest
     try await wait()
     tap("video")
     XCTAssertTrue(control("mainFeed").label.contains("后置"))
+    XCTAssertEqual(control("mic").label, "麦克风已关")
     tap("flip")
     XCTAssertEqual(app.staticTexts["outcome"].label, "辅助完成")
     picture("结果")
@@ -171,7 +180,195 @@ import XCTest
     tap("我的练习")
     XCTAssertTrue(app.staticTexts["还没有记录"].waitForExistence(timeout: 4))
   }
-  func testOnline() throws {
+  func startRecovery() {
+    tap("我想自己试")
+    tap("恢复画面")
+    tap("用样例画面")
+  }
+  func finishRecovery() async throws {
+    tap("video")
+    tap("flip")
+    try await wait()
+    tap("flip")
+  }
+  func testCameraDenied() {
+    tap("T2")
+    tap("用本机镜头")
+    XCTAssertTrue(app.staticTexts["相机不可用"].waitForExistence(timeout: 3))
+    tap("改用样例")
+    XCTAssertFalse(control("flip").isEnabled)
+    tap("hang")
+    tap("记录 ›")
+    XCTAssertEqual(app.staticTexts.matching(identifier: "已挂断").count, 1)
+    XCTAssertFalse(app.staticTexts["设备受限"].exists)
+    XCTAssertTrue(app.staticTexts["暂无记录"].exists)
+  }
+  func testCameraRollback() async throws {
+    tap("T1")
+    tap("用本机镜头")
+    let flip = control("flip")
+    XCTAssertTrue(flip.wait(for: \.isEnabled, toEqual: true, timeout: 4))
+    flip.tap()
+    XCTAssertFalse(flip.isEnabled)
+    XCTAssertTrue(app.staticTexts["切换失败，已恢复原来的画面。"].waitForExistence(timeout: 4))
+    XCTAssertTrue(control("inset").label.contains("前置"))
+    XCTAssertTrue(flip.isEnabled)
+    tap("flip")
+    XCTAssertTrue(app.staticTexts["镜头暂不可用"].waitForExistence(timeout: 5))
+    picture("模拟双镜头失败")
+    tap("用样例重新练习")
+    XCTAssertTrue(control("inset").label.contains("样例画面，前置"))
+    tap("flip")
+    try await wait()
+    tap("flip")
+    tap("记录 ›")
+    XCTAssertEqual(app.staticTexts.matching(identifier: "设备受限").count, 1)
+    XCTAssertEqual(app.staticTexts.matching(identifier: "辅助完成").count, 1)
+  }
+  func testVoiceFallback() async throws {
+    startRecovery()
+    control("tutor").press(forDuration: 1.05)
+    tap("语音提问")
+    XCTAssertTrue(app.staticTexts["本机语音识别不可用，请点选或打字。"].waitForExistence(timeout: 3))
+    tap("关闭")
+    try await finishRecovery()
+    XCTAssertEqual(app.staticTexts["outcome"].label, "独立恢复")
+  }
+  func testSaveFailure() async throws {
+    startRecovery()
+    try await finishRecovery()
+    XCTAssertEqual(app.staticTexts["outcome"].label, "独立恢复")
+    XCTAssertTrue(app.staticTexts["本次记录未保存"].exists)
+    tap("记录 ›")
+    XCTAssertTrue(app.staticTexts["记录未保存"].exists)
+    XCTAssertTrue(app.staticTexts["还没有记录"].exists)
+  }
+  func testStatistics() async throws {
+    _ = control("我的练习")
+    app.terminate()
+    app.launchEnvironment.removeValue(forKey: "EASYSTEP_FIXTURE")
+    app.launch()
+    tap("我的练习")
+    XCTAssertTrue(app.staticTexts["2 / 5"].exists)
+    tap("查看统计")
+    let details = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "1 / 4"))
+      .firstMatch
+    XCTAssertTrue(details.exists)
+    XCTAssertTrue(details.label.contains("1 / 1"))
+    try await wait()
+    picture("合成统计重启后")
+    tap("清空")
+    tap("保留记录")
+    XCTAssertTrue(app.staticTexts["2 / 5"].exists)
+    tap("清空")
+    tap("确认清空")
+    app.terminate()
+    app.launch()
+    tap("我的练习")
+    XCTAssertTrue(app.staticTexts["还没有记录"].exists)
+  }
+  func testBackgroundAndCancel() async throws {
+    startRecovery()
+    submitExample()
+    tap("tutor")
+    XCTAssertFalse(control("tutor").label.contains("等待"))
+    XCUIDevice.shared.press(.home)
+    XCTAssertTrue(
+      app.wait(for: .runningBackground, timeout: 5) || app.state == .runningBackgroundSuspended)
+    app.activate()
+    XCTAssertTrue(app.staticTexts["已暂停"].waitForExistence(timeout: 5))
+    tap("继续练习")
+    try await wait(5.2)
+    XCTAssertFalse(app.staticTexts["AI 暂不可用，请直接选问题。"].exists)
+    try await finishRecovery()
+    XCTAssertEqual(app.staticTexts["outcome"].label, "独立恢复")
+  }
+  func testGradedGuidance() async throws {
+    startRecovery()
+    for (option, line) in [
+      ("刚才怎么了？", "通话还在，打开后先看到自己。"), ("给我提示", "先让画面重新出现。"), ("告诉我点哪里", "请点“摄像头已关”。"),
+    ] {
+      tap("pause")
+      tap("点选帮助")
+      tap(option)
+      XCTAssertEqual(control("tutor").value as? String, line)
+      XCTAssertEqual(control("video").value as? String == "当前提示的按钮", option == "告诉我点哪里")
+    }
+    tap("pause")
+    tap("继续练习")
+    try await finishRecovery()
+    XCTAssertEqual(app.staticTexts["outcome"].label, "辅助完成")
+  }
+  func testLargeTextAndTargets() async throws {
+    tap("reading")
+    tap("设置")
+    let large = app.switches["放大文字"].firstMatch
+    large.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+    XCTAssertEqual(large.value as? String, "1")
+    tap("关闭")
+    for key in ["T1", "T2", "reading", "我想自己试", "我的练习", "设置"] {
+      let button = control(key)
+      XCTAssertGreaterThanOrEqual(button.frame.width, 48, key)
+      XCTAssertGreaterThanOrEqual(button.frame.height, 48, key)
+    }
+    picture("大字首页")
+    try app.performAccessibilityAudit(for: [.hitRegion, .textClipped])
+    tap("T1")
+    tap("用样例画面")
+    for key in ["mic", "speaker", "video", "hang", "effect", "flip", "tutor", "pause"] {
+      let b = control(key)
+      XCTAssertTrue(b.isHittable, key)
+      XCTAssertFalse(b.label.isEmpty, key)
+      XCTAssertGreaterThanOrEqual(b.frame.width, 44, key)
+      XCTAssertGreaterThanOrEqual(b.frame.height, 44, key)
+    }
+    picture("大字通话")
+    try app.performAccessibilityAudit(for: [.hitRegion, .textClipped])
+    tap("flip")
+    try await wait(2)
+    XCTAssertTrue(control("inset").label.contains("后置"))
+    tap("flip")
+    XCTAssertEqual(app.staticTexts["outcome"].label, "无提示完成")
+  }
+  func testOfflineMenuCredit() async throws {
+    startRecovery()
+    submitExample()
+    XCTAssertTrue(app.staticTexts["AI 暂不可用，请直接选问题。"].waitForExistence(timeout: 8))
+    tap("给家人看东西")
+    XCTAssertEqual(control("tutor").value as? String, "打开后先看到自己。")
+    XCTAssertFalse(control("flip").isEnabled)
+    try await finishRecovery()
+    XCTAssertEqual(app.staticTexts["outcome"].label, "辅助完成")
+  }
+  func testPrivateInputBlocked() {
+    startRecovery()
+    tap("pause")
+    tap("点选帮助")
+    tap("自己提问")
+    let input = app.textFields["您的问题"].firstMatch
+    XCTAssertTrue(input.waitForExistence(timeout: 4))
+    input.tap()
+    input.typeText("0000-0000")
+    tap("核对问题")
+    XCTAssertTrue(app.staticTexts["请输入 1–120 字，请勿包含号码、邮箱或密码。"].waitForExistence(timeout: 3))
+    XCTAssertFalse(app.buttons["确认发送"].exists)
+  }
+  func testDismissHelpInLargeText() async throws {
+    tap("设置")
+    let large = app.switches["放大文字"].firstMatch
+    large.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+    XCTAssertEqual(large.value as? String, "1")
+    tap("关闭")
+    startRecovery()
+    tap("tutor")
+    control("tutor").press(forDuration: 1.05)
+    XCTAssertTrue(app.staticTexts["收到提示后，本次算辅助完成。"].exists)
+    tap("关闭")
+    XCTAssertNotEqual(control("video").value as? String, "当前提示的按钮")
+    try await finishRecovery()
+    XCTAssertEqual(app.staticTexts["outcome"].label, "独立恢复")
+  }
+  func testOnline() async throws {
     try XCTSkipUnless(app.launchArguments.contains("-liveModel"), "需显式启用同济合成问句联调")
     tap("我想自己试")
     tap("恢复画面")
@@ -180,17 +377,22 @@ import XCTest
     let hasIntent = NSPredicate(format: "value == %@", "show_item")
     let result = XCTNSPredicateExpectation(
       predicate: hasIntent, object: app.buttons["tutor"].firstMatch)
-    let status = XCTWaiter.wait(for: [result], timeout: 8)
+    let status = await XCTWaiter.fulfillment(of: [result], timeout: 8)
     if app.staticTexts["AI 暂不可用，请直接选问题。"].exists {
       picture("联网回退")
       let reason = app.staticTexts["AI 暂不可用，请直接选问题。"].value as? String ?? "unknown"
-      if ["configuration", "invalidReply", "unknown"].contains(reason) {
-        XCTFail(reason)
-        return
-      }
-      throw XCTSkip("同济在线请求未通过，已确认固定菜单可达。\(reason)")
+      XCTFail("同济在线请求未通过，已确认固定菜单可达。\(reason)")
+      return
     }
     XCTAssertEqual(status, .completed)
     XCTAssertFalse(control("flip").isEnabled)
+    XCTAssertEqual(control("video").label, "摄像头已关")
+    picture("在线回答后画面仍关闭")
+    tap("video")
+    tap("flip")
+    try await wait()
+    tap("flip")
+    XCTAssertEqual(app.staticTexts["outcome"].label, "辅助完成")
+    picture("在线求助后完成")
   }
 }

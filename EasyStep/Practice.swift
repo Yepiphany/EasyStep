@@ -125,6 +125,16 @@ enum Panel {
   }
   func selectCamera() {
     guard !busy else { return }
+    #if DEBUG
+      if DebugFixture.current == .denied {
+        show(.denied)
+        return
+      }
+      if DebugFixture.current == .cameraLost {
+        begin(live: true)
+        return
+      }
+    #endif
     busy = true
     let v = ticket
     Task {
@@ -202,10 +212,15 @@ enum Panel {
       panel = nil
     }
   }
-  func resume() {
+  func resume(openHelp: Bool = false) {
     guard route == .call else { return }
     panel = nil
-    if lesson.live && lesson.on { capture(rear: lesson.rear, action: nil) } else { ready() }
+    if lesson.live && lesson.on {
+      capture(rear: lesson.rear, action: nil, openHelp: openHelp)
+    } else {
+      if openHelp { panel = .help }
+      ready()
+    }
   }
   func finish(_ outcome: Outcome, showResult: Bool = false) {
     guard route == .call else { return }
@@ -230,7 +245,7 @@ enum Panel {
     lesson.external.toggle()
     history.write(lesson)
   }
-  func capture(rear: Bool, action: Control?, rollback: Bool = false) {
+  func capture(rear: Bool, action: Control?, rollback: Bool = false, openHelp: Bool = false) {
     busy = true
     let id = lesson.id
     preview.start(
@@ -243,6 +258,7 @@ enum Panel {
         } else if rollback {
           self.notify("切换失败，已恢复原来的画面。")
         } else {
+          if openHelp { self.panel = .help }
           self.ready()
         }
       },

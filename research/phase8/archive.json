@@ -1,0 +1,8 @@
+{
+  "configuration": "Release",
+  "architecture": "arm64",
+  "signed": false,
+  "version": "1.0",
+  "build": "1",
+  "bundleCheck": "Bundle OK: offline configuration, 4 purpose strings, assets, prompt, 47 clips."
+}

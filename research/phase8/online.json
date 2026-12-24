@@ -1,0 +1,18 @@
+{
+  "scheme": "Test - EasyStep-Online",
+  "device": {
+    "modelName": "iPhone 17",
+    "platform": "iOS Simulator",
+    "osVersion": "27.2"
+  },
+  "finished": "2026-12-23T13:42:16.325000+00:00",
+  "passed": 1,
+  "skipped": 0,
+  "failed": 0,
+  "tests": [
+    {
+      "test": "testOnline()",
+      "result": "Passed"
+    }
+  ]
+}

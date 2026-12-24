@@ -149,8 +149,14 @@ import Foundation
       precondition(!Question(q, l).valid)
     }
     let data = try JSONEncoder().encode(l)
+    let stored = try JSONSerialization.jsonObject(with: data) as! [String: Any]
+    let allowedFields: Set<String> = [
+      "id", "topic", "challenge", "live", "start", "date", "end", "on", "rear", "muted",
+      "keepOff", "external", "highest", "actions",
+    ]
+    precondition(Set(stored.keys) == allowedFields)
     let copy = try JSONDecoder().decode(Lesson.self, from: data)
     precondition(copy.id == l.id && copy.keepOff)
-    print("Passed statistics, serialization, intent, privacy and input checks.")
+    print("Passed statistics, serialization, 14 stored field names, intent, privacy and input checks.")
   }
 }

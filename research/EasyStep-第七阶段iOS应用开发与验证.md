@@ -58,6 +58,8 @@
 
 ## 4. 验证结果
 
+> **后续进展**　[第八阶段验收记录](./EasyStep-第八阶段集成测试与验收.md)已补齐 App 页面级在线测试。以下保留第七阶段当时的验证情况。
+
 **联调更新 · 2026-12-23 19:03**　此前的 HTTP 403 来自 Mac 上的手动公共 DNS。恢复 Wi-Fi 自动 DNS 后，同一台 Mac 使用模拟器安装包中的配置向 https://agi.tongji.edu.cn/v1/chat/completions 发送合成问题，返回 HTTP 200，模型响应严格匹配 {"intent":"show_item"}。这次探针没有改动工程，也没有输出密钥。页面级 testOnline 仍需通过 Xcode 测试运行器注入在线开关后单独复测。
 
 开发环境为 Apple Silicon Mac、Xcode 27.2、iPhone 17 模拟器。iOS 17 为部署下限，本轮未在该版本系统上运行。原型的浏览器测试、第五阶段实验和第七阶段原生测试分别计数。
@@ -99,16 +101,11 @@ xcodebuild -project EasyStep.xcodeproj -scheme EasyStep -configuration Debug \
   -parallel-testing-enabled NO test
 ```
 
-同济联调仅发送界面内置的合成问句，测试期望 show_item，且画面保持关闭。使用个人配置，并先确认 Wi-Fi DNS 处于自动状态。当前测试代码读取 EASYSTEP_CHECK_ONLINE，该变量需要加入 Xcode Test Action 的 Environment Variables。若未注入，testOnline 会主动跳过。
+第八阶段新增独立共享方案 `EasyStep-Online`，自动向测试运行器传入开关。仅当需要真实联调时运行以下命令。测试在 App 内确认发送一条合成问句，要求同济返回 `show_item`，画面保持关闭，用户自行操作后记为辅助完成。脚本会检查是否发生跳过。
 
-~~~sh
-EASYSTEP_CHECK_ONLINE=1 xcodebuild -project EasyStep.xcodeproj \
-  -scheme EasyStep -configuration Debug -derivedDataPath "$D/build" \
-  -destination 'platform=iOS Simulator,name=iPhone 17' -parallel-testing-enabled NO \
-  -only-testing:EasyStepTests/EasyStepTests/testOnline test
-~~~
-
-若命令行环境没有传入测试运行器，请在 Xcode 的 Scheme → Test → Arguments → Environment Variables 中添加 EASYSTEP_CHECK_ONLINE，值设为 1，再执行 testOnline。
+```sh
+python3 scripts/acceptance.py online
+```
 
 以下命令可复核无密钥的 iPhone 编译产物。它没有开发签名，无法直接安装。检查脚本仅报告项目配置和资源检查结果。
 

@@ -50,7 +50,7 @@ struct Root: View {
     .foregroundStyle(Color.ink)
     .tint(Color.pine)
     .buttonStyle(.plain)
-    .dynamicTypeSize(app.large ? max(systemSize, .accessibility1) : systemSize)
+    .dynamicTypeSize(max(systemSize, app.large ? .accessibility2 : .xLarge))
     .statusBarHidden(app.route == .call)
     .environment(app)
   }

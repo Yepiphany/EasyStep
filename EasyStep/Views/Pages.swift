@@ -108,6 +108,7 @@ struct Home: View {
               systemImage: app.automatic ? "speaker.wave.2" : "speaker.slash"
             )
             .font(.headline).foregroundStyle(Color.pine).frame(minWidth: 48, minHeight: 48)
+            .contentShape(Rectangle())
           }.accessibilityIdentifier("reading")
         }
         Text("模拟视频通话").font(.largeTitle.bold()).padding(.top, g.size.height > 720 ? 22 : 5).padding(
@@ -149,13 +150,15 @@ struct Home: View {
           Button {
             app.navigate(.history)
           } label: {
-            Label("我的练习", systemImage: "clock.arrow.circlepath").frame(minHeight: 48)
+            Label("我的练习", systemImage: "clock.arrow.circlepath").frame(minHeight: 48).contentShape(
+              Rectangle())
           }
           Spacer()
           Button {
             app.show(.settings)
           } label: {
-            Label("设置", systemImage: "slider.horizontal.3").frame(minHeight: 48)
+            Label("设置", systemImage: "slider.horizontal.3").frame(minHeight: 48).contentShape(
+              Rectangle())
           }.foregroundStyle(Color.muted)
         }.font(.headline).foregroundStyle(Color.pine)
       }

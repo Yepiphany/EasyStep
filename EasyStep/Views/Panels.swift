@@ -3,6 +3,7 @@ import SwiftUI
 struct PanelView: View {
   let panel: Panel
   @Environment(Practice.self) private var app
+  @State private var questionHeight: CGFloat?
   var heading: String {
     switch panel {
     case .challenge: "我想自己试"
@@ -20,9 +21,23 @@ struct PanelView: View {
     }
   }
   var body: some View {
-    ViewThatFits(in: .vertical) {
-      content.fixedSize(horizontal: false, vertical: true)
-      ScrollView { content }.scrollDismissesKeyboard(.interactively)
+    Group {
+      if panel == .ask {
+        // Keep a single TextField alive when the keyboard changes the available height.
+        ScrollView {
+          content.onGeometryChange(for: CGFloat.self, of: { $0.size.height }) {
+            questionHeight = $0
+          }
+        }
+        .frame(maxHeight: questionHeight)
+        .scrollBounceBehavior(.basedOnSize)
+        .scrollDismissesKeyboard(.interactively)
+      } else {
+        ViewThatFits(in: .vertical) {
+          content.fixedSize(horizontal: false, vertical: true)
+          ScrollView { content }
+        }
+      }
     }
     .background(Color.paper, in: RoundedRectangle(cornerRadius: 26))
     .padding(.horizontal, 6).padding(.bottom, 4)
@@ -74,6 +89,7 @@ struct PanelView: View {
         Text(app.lesson.source + " · " + (app.lesson.challenge ? "独立挑战" : "普通练习")).foregroundStyle(
           Color.muted)
         Action("继续练习") { app.resume() }
+        Action("点选帮助", .soft) { app.resume(openHelp: true) }
         Action("重新开始", .outlined) { app.retry() }
         Action("结束练习", .danger) { app.show(.exit) }
       case .exit:

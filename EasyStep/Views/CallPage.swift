@@ -71,7 +71,8 @@ struct CallPage: View {
       Button {
         app.pause()
       } label: {
-        Image(systemName: "rectangle.on.rectangle").frame(width: 48, height: 48)
+        Image(systemName: "rectangle.on.rectangle").frame(width: 48, height: 48).contentShape(
+          Rectangle())
       }
       .accessibilityLabel("暂停练习").accessibilityIdentifier("pause")
       Spacer()
@@ -155,7 +156,9 @@ struct CallPage: View {
           }
         }
         .contentShape(Circle())
-    }.accessibilityLabel(actionName).accessibilityIdentifier(id)
+    }.accessibilityLabel(actionName)
+      .accessibilityValue(lit ? "当前提示的按钮" : "")
+      .accessibilityIdentifier(id)
   }
 }
 struct CameraFeed: View {

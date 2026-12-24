@@ -91,6 +91,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     // Inspect these counters at breakpoints during the two-sensor acceptance run.
     private(set) var deliveredFrames = 0
     private(set) var deliveredMotionSamples = 0
+    private var testStartCount = 0
   #endif
   @Published private(set) var frame: CGImage?
   @Published private(set) var movement = ""
@@ -155,6 +156,24 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
   func start(rear: Bool, ready: @escaping () -> Void, failed: @escaping () -> Void) {
     stop()
     let v = version
+    #if DEBUG
+      if DebugFixture.current == .cameraLost {
+        // Front frame, failed rear switch, successful front rollback, then loss of both inputs.
+        testStartCount += 1
+        Task { [weak self] in
+          try? await Task.sleep(for: .milliseconds(800))
+          guard let self, self.version == v else { return }
+          guard !rear, self.testStartCount <= 3, let image = UIImage(named: "SelfFrame")?.cgImage
+          else {
+            failed()
+            return
+          }
+          self.frame = image
+          ready()
+        }
+        return
+      }
+    #endif
     last = .now
     watchdog = Task { [weak self] in
       while !Task.isCancelled {

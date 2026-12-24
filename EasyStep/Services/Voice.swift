@@ -161,6 +161,12 @@ final class Voice: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerDelegate 
   }
   func listen() {
     stop()
+    #if DEBUG
+      if DebugFixture.current == .voiceUnavailable {
+        unavailable()
+        return
+      }
+    #endif
     phase = .preparing
     let v = epoch
     Task {

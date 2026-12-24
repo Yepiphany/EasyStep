@@ -57,6 +57,12 @@ struct TutorOrb: View {
   private var diameter: CGFloat { app.large ? 76 : max(60, min(width * 0.167, 78)) }
   private var radius: CGFloat { diameter / 2 }
   private var phase: OrbPhase { app.voice.phase }
+  private var feedback: String {
+    #if DEBUG
+      if !app.testIntent.isEmpty { return app.testIntent }
+    #endif
+    return app.hint?.line ?? ""
+  }
   private var ring: Color {
     switch phase {
     case .listening, .preparing: Color(rgb: 0x25E879)
@@ -134,9 +140,7 @@ struct TutorOrb: View {
       .accessibilityElement(children: .ignore)
       .accessibilityIdentifier("tutor")
       .accessibilityLabel(label)
-      #if DEBUG
-        .accessibilityValue(app.testIntent)
-      #endif
+      .accessibilityValue(feedback)
       .accessibilityAddTraits(.isButton)
       .accessibilityAction { app.tapOrb() }
       .accessibilityAction(named: "提问") { app.longPress() }
