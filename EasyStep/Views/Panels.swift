@@ -12,7 +12,7 @@ struct PanelView: View {
     case .pause: "已暂停"
     case .exit: "结束练习？"
     case .fault: "镜头暂不可用"
-    case .help: "语音助手"
+    case .help: TutorOrb.title
     case .fixed: "您想问什么？"
     case .ask: "自己提问"
     case .review: "核对问题"
@@ -74,9 +74,9 @@ struct PanelView: View {
         Toggle("放大文字", isOn: $model.large).frame(minHeight: 52)
         Toggle("长按先显示帮助菜单", isOn: $model.menuFirst).frame(minHeight: 52)
         Divider()
-        Text("EasyStep 陪练").font(.headline)
+        Text(TutorOrb.title).font(.headline)
         Text("点按头像重听，长按提问，拖动换位置。点右上角的小窗可以交换大小窗。")
-        Text("自由练习时，助手只在您提问后回答。轻点头像选问题，回答后可轻点重听。")
+        Text("自由练习时，\(TutorOrb.name)只在您提问后回答。轻点头像选问题，回答后可轻点重听。")
         Text(Classifier.configured ? "在线提问使用同济 DeepSeek。发送前请核对问题和练习状态。" : "未配置在线服务，可以使用固定帮助。")
           .foregroundStyle(Color.muted)
       case .pause:

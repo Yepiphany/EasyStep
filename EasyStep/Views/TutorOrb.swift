@@ -1,6 +1,9 @@
 import SwiftUI
 
 struct TutorOrb: View {
+  static let name = "小栗"
+  static let title = "语音助手\(name)"
+
   let width, minY, maxY, captionBottom: CGFloat
   @Environment(Practice.self) private var app
   @Environment(\.accessibilityReduceMotion) private var reduced
@@ -36,7 +39,7 @@ struct TutorOrb: View {
     case .speaking: "正在播放，轻点重听"
     case .idle:
       app.lesson.topic == .free && app.hint == nil
-        ? "EasyStep 陪练，轻点选问题，长按提问" : "EasyStep 陪练，轻点重听，长按提问"
+        ? "\(Self.title)，轻点选问题，长按提问" : "\(Self.title)，轻点重听，长按提问"
     }
   }
   func bounded(_ p: CGPoint) -> CGPoint {
@@ -155,7 +158,7 @@ private struct SpeechCaption: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 5) {
-      Label(speaking ? "助手" : "您", systemImage: speaking ? "waveform" : "mic.fill")
+      Label(speaking ? TutorOrb.name : "您", systemImage: speaking ? "waveform" : "mic.fill")
         .font(.subheadline.bold())
         .foregroundStyle(Color(rgb: speaking ? 0x9CD4FF : 0x8DF2BF))
         .fixedSize()
