@@ -47,7 +47,8 @@ import Foundation
       let result: String
       switch decision {
       case .drop: result = "drop"
-      case .localMenu: result = "local_menu"
+      // The historical protocol fixtures label all non-actionable replies "local_menu".
+      case .unavailable: result = "local_menu"
       case .answer(let intent):
         var lesson = Lesson(Topic(rawValue: q.task)!)
         lesson.on = !q.video.hasPrefix("off_")

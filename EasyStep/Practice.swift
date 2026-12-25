@@ -3,7 +3,7 @@ import SwiftUI
 
 enum Route { case home, call, result }
 enum Panel {
-  case settings, source, denied, pause, exit, fault, help, fixed, ask, review
+  case settings, source, denied, pause, exit, fault, ask, review
   var coversCamera: Bool { self == .pause || self == .exit || self == .fault }
 }
 
@@ -24,7 +24,6 @@ enum Panel {
   var speaker = true
   var clean = false
   var motion = false
-  var offline = false
   var hint: Hint?
   var input = ""
   var warning = ""
@@ -56,10 +55,11 @@ enum Panel {
       self.warning = text.isEmpty ? "没听清，请再说一次或打字。" : "只听清了一部分，请修改或重新说。"
     }
     voice.onUnavailable = { [weak self] in
-      self?.show(.help)
-      self?.warning = "本机语音识别不可用，请点选或打字。"
+      guard let self, self.active, self.panel == nil else { return }
+      self.show(.ask)
+      self.warning = "本机语音识别不可用，请输入文字。"
     }
-    voice.onAudioError = { [weak self] in self?.notify("暂时不能播放语音，请使用点选帮助。") }
+    voice.onAudioError = { [weak self] in self?.notify("暂时不能播放语音，请稍后再试。") }
   }
   var active: Bool { route == .call && runningSince != nil }
   var mayMeasure: Bool { lesson.live && lesson.on && lesson.rear }
@@ -82,25 +82,18 @@ enum Panel {
     if clear { hint = nil }
     input = ""
     warning = ""
-    offline = false
   }
   func show(_ p: Panel?) {
-    if p == .help {
-      guard active, !busy else { return }
-      invalidate(clear: false)
-    }
     voice.stop()
     warning = ""
     panel = p
     if p != .ask && p != .review { input = "" }
-    if p != .fixed { offline = false }
   }
   func dismiss() {
     switch panel {
     case .pause, .exit, .fault: resume()
     case .denied: show(.source)
     case .review: show(.ask)
-    case .fixed, .ask: show(.help)
     default: show(nil)
     }
   }
@@ -199,13 +192,12 @@ enum Panel {
       panel = nil
     }
   }
-  func resume(openHelp: Bool = false) {
+  func resume() {
     guard route == .call else { return }
     panel = nil
     if lesson.live && lesson.on {
-      capture(rear: lesson.rear, action: nil, openHelp: openHelp)
+      capture(rear: lesson.rear, action: nil)
     } else {
-      if openHelp { panel = .help }
       ready()
     }
   }
@@ -219,7 +211,7 @@ enum Panel {
   func retry(sample: Bool = false) {
     begin(live: lesson.live && !sample)
   }
-  func capture(rear: Bool, action: Control?, rollback: Bool = false, openHelp: Bool = false) {
+  func capture(rear: Bool, action: Control?, rollback: Bool = false) {
     busy = true
     let id = lesson.id
     preview.start(
@@ -233,7 +225,6 @@ enum Panel {
           self.notify("切换失败，已恢复原来的画面。")
           self.playGuide()
         } else {
-          if openHelp { self.panel = .help }
           self.ready()
         }
       },
@@ -317,14 +308,9 @@ enum Panel {
     panel = nil
     hint = next
     voice.say(next)
-    if next.choices { panel = .help }
   }
-  func answer(_ tag: Intent, explicit: Bool = false) {
-    if explicit && [.restore, .show_item, .show_self, .continue_task].contains(tag) {
-      lesson.keepOff = false
-    }
-    let next = lesson.answer(tag)
-    present(next)
+  private func answer(_ tag: Intent) {
+    present(lesson.answer(tag))
   }
   func heard(_ text: String) {
     guard active, panel == nil else { return }
@@ -384,9 +370,10 @@ enum Panel {
         active: !Task.isCancelled && self.active && self.panel == nil)
       {
       case .drop: return
-      case .localMenu:
-        self.show(.fixed)
-        self.offline = true
+      case .unavailable:
+        self.show(.ask)
+        self.input = q.question
+        self.warning = "暂时无法回答，请修改问题或稍后再试。"
         #if DEBUG
           if CommandLine.arguments.contains("-isolated"), case .failure(let reason) = response {
             self.testIntent = String(describing: reason)

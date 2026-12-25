@@ -45,32 +45,6 @@ struct Action: View {
     }
   }
 }
-struct RowAction: View {
-  let title: String
-  let icon: String
-  let run: () -> Void
-  init(_ title: String, _ icon: String, _ run: @escaping () -> Void) {
-    self.title = title
-    self.icon = icon
-    self.run = run
-  }
-  var body: some View {
-    Button(action: run) {
-      HStack(spacing: 12) {
-        Image(systemName: icon).font(.title3).foregroundStyle(Color.pine)
-          .frame(width: 44, height: 44).background(Color.mist, in: .circle)
-        Text(title).font(.headline).multilineTextAlignment(.leading)
-        Spacer(minLength: 0)
-        Image(systemName: "chevron.right").font(.body.bold()).foregroundStyle(Color.muted)
-      }
-      .padding(.horizontal, 14).padding(.vertical, 12)
-      .frame(minHeight: 74)
-      .background(.white, in: .rect(cornerRadius: 20))
-      .overlay { RoundedRectangle(cornerRadius: 20).stroke(Color(rgb: 0xBED5CA)) }
-      .contentShape(Rectangle())
-    }
-  }
-}
 struct Page<Content: View>: View {
   @ViewBuilder let content: () -> Content
   var body: some View {

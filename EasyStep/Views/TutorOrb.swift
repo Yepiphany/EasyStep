@@ -98,7 +98,6 @@ struct TutorOrb: View {
       .accessibilityValue(feedback)
       .accessibilityAddTraits(.isButton)
       .accessibilityAction { app.tapOrb() }
-      .accessibilityAction(named: "点选帮助") { app.show(.help) }
       .onAppear {
         if !reduced {
           withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) {

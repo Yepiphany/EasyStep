@@ -101,8 +101,21 @@ struct CallPage: View {
           .monospacedDigit().font(.system(size: app.large ? 22 : 17, weight: .semibold))
       }
       Spacer()
-      Image(systemName: "plus").frame(width: 48, height: 48)
-        .accessibilityLabel("通话加号，练习中不可用")
+      if app.mayMeasure && app.preview.motionAvailable {
+        Button {
+          app.motion.toggle()
+          if app.motion { app.preview.observeMotion() } else { app.preview.stopMotion() }
+        } label: {
+          Image(systemName: "gyroscope").frame(width: 48, height: 48)
+            .foregroundStyle(app.motion ? Color.mint : Color.white)
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel(app.motion ? "停止转动检测" : "查看手机转动")
+        .disabled(app.busy)
+      } else {
+        Image(systemName: "plus").frame(width: 48, height: 48)
+          .accessibilityLabel("通话加号，练习中不可用")
+      }
     }.font(.system(size: 21)).foregroundStyle(.white).padding(.horizontal, 6).shadow(radius: 3)
   }
   @ViewBuilder func pane(own: Bool, w: CGFloat, h: CGFloat, small: Bool) -> some View {

@@ -17,12 +17,10 @@ struct Hint: Equatable {
   let line: String
   var level = 0
   var mark: Control?
-  var choices = false
-  init(_ line: String, _ level: Int = 0, _ mark: Control? = nil, choices: Bool = false) {
+  init(_ line: String, _ level: Int = 0, _ mark: Control? = nil) {
     self.line = line
     self.level = level
     self.mark = mark
-    self.choices = choices
   }
 }
 
@@ -93,14 +91,14 @@ struct Lesson {
 
   mutating func answer(_ intent: Intent) -> Hint {
     switch intent {
-    case .privacy_unclear: return Hint("想关着画面，还是展示东西？", 1, choices: true)
-    case .unclear: return Hint("您想问画面，还是声音？", 1, choices: true)
+    case .privacy_unclear: return Hint("想关着画面，还是展示东西？", 1)
+    case .unclear: return Hint("您想问画面，还是声音？", 1)
     case .outside: return Hint("这里只能练模拟视频通话。")
     case .call_status: return Hint("模拟通话还在，\(direction)。", 1)
     case .sound_status: return Hint(muted ? "麦克风已关，画面不受影响。" : "麦克风已开，画面不受影响。", 1)
     case .stay_off: keepOff = true
     case .show_item, .show_self, .restore:
-      if keepOff { return Hint("想关着画面，还是展示东西？", 1, choices: true) }
+      if keepOff { return Hint("想关着画面，还是展示东西？", 1) }
       if !on {
         if topic == .free { return teaching(3) }
         return Hint(rear ? "打开后先看到物品。" : "打开后先看到自己。", 1)
@@ -168,11 +166,11 @@ struct Question: Codable {
 
 // Recheck the request identity when delivering a reply, even if the video state looks the same.
 enum ReplyDecision {
-  case drop, localMenu
+  case drop, unavailable
   case answer(Intent)
   static func resolve(_ tag: Intent?, requested: Int, current: Int, active: Bool) -> Self {
     guard active, requested == current else { return .drop }
-    guard let tag else { return .localMenu }
+    guard let tag else { return .unavailable }
     return .answer(tag)
   }
 }
