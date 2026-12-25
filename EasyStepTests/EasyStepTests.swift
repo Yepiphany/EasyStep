@@ -16,7 +16,8 @@ import XCTest
       "testVoiceFallback": "voiceUnavailable",
       "testListening": "voiceSample", "testRecognizerError": "voiceFailure",
       "testIncompleteSpeech": "voicePartial", "testCancelledSpeech": "voiceDelayed",
-      "testSpeechSilence": "voiceSilence",
+      "testSpeechSilence": "voiceSilence", "testGuided": "voiceSilence",
+      "testFreePractice": "voiceSilence",
     ]
     if let test = fixtures.first(where: { name.contains($0.key) }) {
       app.launchEnvironment["EASYSTEP_FIXTURE"] = test.value
@@ -38,7 +39,7 @@ import XCTest
   func wait(_ seconds: Double = 0.52) async throws { try await Task.sleep(for: .seconds(seconds)) }
   private func assertQuietPractice() {
     let tutor = control("tutor")
-    XCTAssertEqual(tutor.label, "语音助手小栗，轻点选问题，长按提问")
+    XCTAssertEqual(tutor.label, "语音助手小栗，轻点语音提问，拖动换位置")
     XCTAssertTrue((tutor.value as? String ?? "").isEmpty)
     for key in ["video", "flip", "mic"] {
       XCTAssertNotEqual(control(key).value as? String, "当前提示的按钮")
@@ -67,16 +68,17 @@ import XCTest
     XCTAssertTrue(control("inset").label.contains("前置"))
     tap("mic")
     assertQuietPractice()
-    tap("tutor")
+    openHelp()
     tap("直接选问题")
     tap("静音了吗？")
     assertGuide("麦克风已关，画面不受影响。", target: nil)
     picture("自由练习回答")
     tap("tutor")
-    assertGuide("麦克风已关，画面不受影响。", target: nil)
+    XCTAssertTrue(control("说完了").isHittable)
+    tap("取消")
     tap("video")
     assertQuietPractice()
-    tap("tutor")
+    openHelp()
     tap("告诉我点哪里")
     assertGuide("请点“摄像头已关”。", target: "video")
     tap("video")
@@ -99,7 +101,7 @@ import XCTest
   func testListeningPauseThenReview() async throws {
     tap("T3")
     let tutor = control("tutor")
-    tutor.press(forDuration: 1.05)
+    tutor.tap()
     let caption = app.staticTexts["speechCaption"].firstMatch
     XCTAssertTrue(caption.waitForExistence(timeout: 8))
     XCTAssertFalse(caption.label.isEmpty)
@@ -118,11 +120,16 @@ import XCTest
   func testListeningSurvivesReleaseAndCancels() async throws {
     tap("T3")
     let tutor = control("tutor")
-    tutor.press(forDuration: 1.05)
+    let start = tutor.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+    let y = tutor.frame.midY
+    start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 30, dy: 80)))
+    XCTAssertGreaterThan(tutor.frame.midY, y + 40)
+    assertQuietPractice()
+    tutor.tap()
     XCTAssertTrue(tutor.wait(for: \.label, toEqual: "正在听，轻点取消", timeout: 2))
     try await wait(1.9)
     XCTAssertTrue(control("说完了").isHittable)
-    picture("松手后正在听")
+    picture("轻点后正在听")
     tutor.tap()
     try await wait(4)
     assertQuietPractice()
@@ -131,7 +138,7 @@ import XCTest
   }
   func testRecognizerErrorAfterFinish() async throws {
     tap("T3")
-    control("tutor").press(forDuration: 1.05)
+    tap("tutor")
     try await wait(2.6)
     tap("说完了")
     XCTAssertTrue(app.staticTexts["本机语音识别不可用，请点选或打字。"].waitForExistence(timeout: 5))
@@ -141,7 +148,7 @@ import XCTest
   }
   func testIncompleteSpeechCanBeEdited() async throws {
     tap("T3")
-    control("tutor").press(forDuration: 1.05)
+    tap("tutor")
     try await wait(2.6)
     tap("说完了")
     XCTAssertTrue(app.staticTexts["只听清了一部分，请修改或重新说。"].waitForExistence(timeout: 5))
@@ -151,7 +158,7 @@ import XCTest
   }
   func testCancelledSpeechIgnoresLateResult() async throws {
     tap("T3")
-    control("tutor").press(forDuration: 1.05)
+    tap("tutor")
     let caption = app.staticTexts["speechCaption"].firstMatch
     XCTAssertTrue(caption.wait(for: \.label, toEqual: "我想", timeout: 2))
     let initialHeight = caption.frame.height
@@ -169,7 +176,7 @@ import XCTest
   }
   func testSpeechSilenceDoesNotSubmit() async throws {
     tap("T3")
-    control("tutor").press(forDuration: 1.05)
+    tap("tutor")
     tap("说完了")
     XCTAssertTrue(app.staticTexts["没听清，请再说一次或打字。"].waitForExistence(timeout: 3))
     XCTAssertFalse(app.buttons["确认发送"].exists)
@@ -183,7 +190,7 @@ import XCTest
   }
   func testVoiceFallbackInFreePractice() {
     tap("T3")
-    control("tutor").press(forDuration: 1.05)
+    tap("tutor")
     XCTAssertTrue(app.staticTexts["本机语音识别不可用，请点选或打字。"].waitForExistence(timeout: 3))
     tap("自己提问")
     tap("我不想让她看见我。")
@@ -193,7 +200,7 @@ import XCTest
     assertGuide("关画面不会挂断。", target: nil)
     tap("video")
     assertQuietPractice()
-    tap("tutor")
+    openHelp()
     tap("继续自由练习")
     assertQuietPractice()
     XCTAssertFalse(control("flip").isEnabled)
@@ -238,8 +245,11 @@ import XCTest
     picture("进入切换练习")
     tap("inset")
     tap("tutor")
-    try await wait(0.25)
-    picture("语音引导")
+    XCTAssertEqual(control("tutor").label, "正在听，轻点取消")
+    XCTAssertFalse(app.staticTexts["speechCaption"].firstMatch.exists)
+    XCTAssertTrue(control("说完了").isHittable)
+    picture("轻点打断引导并提问")
+    tap("取消")
     tap("mic")
     tap("speaker")
     tap("effect")
@@ -265,7 +275,7 @@ import XCTest
   }
   private func assertGuide(_ line: String, target: String?) {
     let tutor = control("tutor")
-    XCTAssertTrue(tutor.wait(for: \.label, toEqual: "正在播放，轻点重听", timeout: 4))
+    XCTAssertTrue(tutor.wait(for: \.label, toEqual: "小栗正在说话，轻点语音提问", timeout: 4))
     XCTAssertEqual(tutor.value as? String, line)
     for key in ["video", "flip", "mic"] {
       XCTAssertEqual(control(key).value as? String == "当前提示的按钮", key == target, key)
@@ -288,7 +298,7 @@ import XCTest
     tap("用样例画面")
     assertGuide("请点右下角的双箭头，给家人看看花。", target: "flip")
     XCTAssertTrue(app.staticTexts["小栗"].exists)
-    XCTAssertTrue(control("tutor").wait(for: \.label, toEqual: "语音助手小栗，轻点重听，长按提问", timeout: 7))
+    XCTAssertTrue(control("tutor").wait(for: \.label, toEqual: "语音助手小栗，轻点语音提问，拖动换位置", timeout: 7))
     XCTAssertFalse(app.staticTexts["speechCaption"].firstMatch.exists)
     tap("pause")
     tap("重新开始")
@@ -415,7 +425,7 @@ import XCTest
   }
   func testVoiceFallback() async throws {
     startRecovery()
-    control("tutor").press(forDuration: 1.05)
+    tap("tutor")
     tap("语音提问")
     XCTAssertTrue(app.staticTexts["本机语音识别不可用，请点选或打字。"].waitForExistence(timeout: 3))
     tap("关闭")

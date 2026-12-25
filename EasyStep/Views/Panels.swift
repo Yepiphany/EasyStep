@@ -72,11 +72,10 @@ struct PanelView: View {
         }
       case .settings:
         Toggle("放大文字", isOn: $model.large).frame(minHeight: 52)
-        Toggle("长按先显示帮助菜单", isOn: $model.menuFirst).frame(minHeight: 52)
         Divider()
         Text(TutorOrb.title).font(.headline)
-        Text("点按头像重听，长按提问，拖动换位置。点右上角的小窗可以交换大小窗。")
-        Text("自由练习时，\(TutorOrb.name)只在您提问后回答。轻点头像选问题，回答后可轻点重听。")
+        Text("轻点头像，看到绿圈就可以说话。再点一次可以取消，拖动头像可以换位置。")
+        Text("自由练习时，\(TutorOrb.name)只在您提问后回答。点右上角的小窗可以交换大小窗。")
         Text(Classifier.configured ? "在线提问使用同济 DeepSeek。发送前请核对问题和练习状态。" : "未配置在线服务，可以使用固定帮助。")
           .foregroundStyle(Color.muted)
       case .pause:

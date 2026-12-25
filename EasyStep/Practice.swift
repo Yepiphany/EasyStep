@@ -13,7 +13,6 @@ enum Panel {
   var lesson = Lesson()
   private var selectedTopic = Topic.flip
   var large: Bool { didSet { defaults.set(large, forKey: "large") } }
-  var menuFirst: Bool { didSet { defaults.set(menuFirst, forKey: "menuFirst") } }
   #if DEBUG
     var testIntent = ""
   #endif
@@ -49,7 +48,6 @@ enum Panel {
     #endif
     defaults = prefs
     large = prefs.bool(forKey: "large")
-    menuFirst = prefs.bool(forKey: "menuFirst")
     voice.onQuestion = { [weak self] in self?.heard($0) }
     voice.onIncomplete = { [weak self] text in
       guard let self, self.active, self.panel == nil else { return }
@@ -303,23 +301,10 @@ enum Panel {
     }
   }
   func tapOrb() {
-    guard active, !busy else { return }
-    switch voice.phase {
-    case .preparing, .listening, .transcribing, .waiting: invalidate()
-    default:
-      if lesson.topic == .free && hint == nil { show(.help) } else { playGuide() }
-    }
-  }
-  func longPress() {
     guard active, !busy, panel == nil else { return }
-    if [.listening, .preparing, .transcribing, .waiting].contains(voice.phase) {
-      invalidate()
-      return
-    }
-    if menuFirst || hint?.choices == true || mayMeasure || lesson.keepOff {
-      show(.help)
-    } else {
-      listen()
+    switch voice.phase {
+    case .idle, .speaking: listen()
+    case .preparing, .listening, .transcribing, .waiting: invalidate()
     }
   }
   func listen() {

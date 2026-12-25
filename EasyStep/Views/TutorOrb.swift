@@ -8,10 +8,6 @@ struct TutorOrb: View {
   @Environment(Practice.self) private var app
   @Environment(\.accessibilityReduceMotion) private var reduced
   @State private var origin: CGPoint?
-  @State private var timer: Task<Void, Never>?
-  @State private var dragged = false
-  @State private var held = false
-  @State private var downAt = Date.distantFuture
   @State private var pulse = false
   private var diameter: CGFloat { app.large ? 76 : max(60, min(width * 0.167, 78)) }
   private var radius: CGFloat { diameter / 2 }
@@ -36,10 +32,8 @@ struct TutorOrb: View {
     case .listening: "正在听，轻点取消"
     case .transcribing: "正在转成文字，轻点取消"
     case .waiting: "等待回答，轻点取消"
-    case .speaking: "正在播放，轻点重听"
-    case .idle:
-      app.lesson.topic == .free && app.hint == nil
-        ? "\(Self.title)，轻点选问题，长按提问" : "\(Self.title)，轻点重听，长按提问"
+    case .speaking: "\(Self.name)正在说话，轻点语音提问"
+    case .idle: "\(Self.title)，轻点语音提问，拖动换位置"
     }
   }
   func bounded(_ p: CGPoint) -> CGPoint {
@@ -88,37 +82,15 @@ struct TutorOrb: View {
       }
       .contentShape(Circle())
       .gesture(
-        DragGesture(minimumDistance: 0, coordinateSpace: .global).onChanged { value in
-          if origin == nil {
-            origin = point
-            downAt = value.time
-            held = false
-            dragged = false
-            timer = Task { @MainActor in
-              do { try await Task.sleep(for: .milliseconds(650)) } catch { return }
-              guard !dragged, origin != nil else { return }
-              held = true
-              app.longPress()
-            }
+        DragGesture(minimumDistance: 8, coordinateSpace: .global)
+          .onChanged { value in
+            let start = origin ?? point
+            origin = start
+            app.orbPosition = bounded(.init(
+              x: start.x + value.translation.width, y: start.y + value.translation.height))
           }
-          let t = value.translation
-          if !held && (dragged || hypot(t.width, t.height) > 8), let start = origin {
-            timer?.cancel()
-            dragged = true
-            app.orbPosition = bounded(.init(x: start.x + t.width, y: start.y + t.height))
-          }
-        }.onEnded { value in
-          timer?.cancel()
-          // A busy run loop may deliver the touch-up event before the 650 ms task resumes.
-          if !held && !dragged && origin != nil {
-            if value.time.timeIntervalSince(downAt) >= 0.65 {
-              app.longPress()
-            } else {
-              app.tapOrb()
-            }
-          }
-          origin = nil
-        }
+          .onEnded { _ in origin = nil }
+          .exclusively(before: TapGesture().onEnded { app.tapOrb() })
       )
       .accessibilityElement(children: .ignore)
       .accessibilityIdentifier("tutor")
@@ -126,7 +98,6 @@ struct TutorOrb: View {
       .accessibilityValue(feedback)
       .accessibilityAddTraits(.isButton)
       .accessibilityAction { app.tapOrb() }
-      .accessibilityAction(named: "提问") { app.longPress() }
       .accessibilityAction(named: "点选帮助") { app.show(.help) }
       .onAppear {
         if !reduced {
@@ -135,10 +106,7 @@ struct TutorOrb: View {
           }
         }
       }
-      .onDisappear {
-        timer?.cancel()
-        origin = nil
-      }
+      .onDisappear { origin = nil }
       .position(point)
   }
 }
