@@ -8,7 +8,14 @@
     static let shared = SimulatorSpeech()
     static let model = Bundle.main.url(forResource: "ggml-base-q5_1", withExtension: "bin")
 
-    func decode(_ audio: AVAudioPCMBuffer) -> String? {
+    func preview(_ input: SpeechInput) -> String? {
+      guard !Task.isCancelled, let audio = input.converted(), audio.frameLength >= 12_000 else {
+        return nil
+      }
+      return decode(audio, preview: true)?.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    func decode(_ audio: AVAudioPCMBuffer, preview: Bool = false) -> String? {
       guard let path = Self.model?.path, let samples = audio.floatChannelData?[0],
         !Task.isCancelled
       else { return nil }
@@ -18,6 +25,10 @@
       defer { whisper_free(ctx) }
       var params = whisper_full_default_params(WHISPER_SAMPLING_GREEDY)
       params.n_threads = Int32(min(4, ProcessInfo.processInfo.activeProcessorCount))
+      if preview {
+        // Fifty encoder frames per second. Keep context short for low-latency previews.
+        params.audio_ctx = min(1500, max(400, Int32(audio.frameLength / 320) + 100))
+      }
       params.no_context = true
       params.no_timestamps = true
       params.print_progress = false

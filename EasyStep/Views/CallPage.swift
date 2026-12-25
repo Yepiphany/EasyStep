@@ -60,7 +60,7 @@ struct CallPage: View {
             .disabled(!a.on || app.busy).opacity(a.on && !app.busy ? 1 : 0.36)
             .position(x: w * 0.796, y: firstRow + rowHeight * 1.5)
           }
-          TutorOrb(width: w, minY: top + 40, maxY: firstRow - 16)
+          TutorOrb(width: w, minY: top + 40, maxY: firstRow - 16, captionBottom: h * 0.59 - 44)
           if app.voice.phase == .listening || app.voice.phase == .transcribing {
             HStack(spacing: 12) {
               if app.voice.phase == .listening {

@@ -10,7 +10,7 @@ struct SpeechInput {
   private var quiet = 0.0
   private(set) var heardSpeech = false
   private var firstSound: Int?
-  private var lastSound = 0
+  private(set) var lastSound = 0
   var startingToSpeak: Bool { voiced > 0 && quiet <= 0.2 }
 
   init(sampleRate: Double) {
@@ -37,15 +37,9 @@ struct SpeechInput {
     return heardSpeech && quiet >= 3
   }
 
-  /// Both local recognizers take the same mono 16 kHz utterance.
-  func converted() -> AVAudioPCMBuffer? {
-    guard let firstSound, !samples.isEmpty else { return nil }
-    // Keep half a second of context, including soft initial and final syllables.
-    let padding = Int(sampleRate * 0.5)
-    let clip = samples[max(0, firstSound - padding)..<min(samples.count, lastSound + padding)]
+  private func buffer(_ clip: ArraySlice<Float>) -> AVAudioPCMBuffer? {
     guard !clip.isEmpty,
       let source = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1),
-      let mono = AVAudioFormat(standardFormatWithSampleRate: 16_000, channels: 1),
       let input = AVAudioPCMBuffer(pcmFormat: source, frameCapacity: AVAudioFrameCount(clip.count)),
       let channel = input.floatChannelData?[0]
     else { return nil }
@@ -53,9 +47,26 @@ struct SpeechInput {
     clip.withUnsafeBufferPointer { buffer in
       if let base = buffer.baseAddress { channel.update(from: base, count: buffer.count) }
     }
+    return input
+  }
+
+  func liveBuffer(blockSize: Int, initial: Bool) -> AVAudioPCMBuffer? {
+    // Include the first syllables recorded while waiting for sustained speech.
+    buffer(samples.suffix(initial ? max(blockSize, Int(sampleRate)) : blockSize))
+  }
+
+  /// Both local recognizers take the same mono 16 kHz utterance for a full decode.
+  func converted() -> AVAudioPCMBuffer? {
+    guard let firstSound, !samples.isEmpty else { return nil }
+    // Keep half a second of context, including soft initial and final syllables.
+    let padding = Int(sampleRate * 0.5)
+    let clip = samples[max(0, firstSound - padding)..<min(samples.count, lastSound + padding)]
+    guard let input = buffer(clip),
+      let mono = AVAudioFormat(standardFormatWithSampleRate: 16_000, channels: 1)
+    else { return nil }
     if sampleRate == mono.sampleRate { return input }
     let capacity = AVAudioFrameCount(ceil(Double(clip.count) * mono.sampleRate / sampleRate))
-    guard let converter = AVAudioConverter(from: source, to: mono),
+    guard let converter = AVAudioConverter(from: input.format, to: mono),
       let output = AVAudioPCMBuffer(pcmFormat: mono, frameCapacity: capacity)
     else { return nil }
     var sent = false

@@ -100,9 +100,11 @@ import XCTest
     tap("T3")
     let tutor = control("tutor")
     tutor.press(forDuration: 1.05)
-    // The fixture starts the clip 2.5 seconds into capture, then feeds silence.
-    try await wait(3.6)
+    let caption = app.staticTexts["speechCaption"].firstMatch
+    XCTAssertTrue(caption.waitForExistence(timeout: 8))
+    XCTAssertFalse(caption.label.isEmpty)
     XCTAssertEqual(tutor.label, "正在听，轻点取消")
+    picture("实时语音输入")
     XCTAssertTrue(app.staticTexts["核对问题"].waitForExistence(timeout: 20))
     picture("停顿后核对语音")
     let question = app.staticTexts.matching(
@@ -111,6 +113,7 @@ import XCTest
     XCTAssertTrue(app.buttons["确认发送"].exists)
     tap("取消")
     assertQuietPractice()
+    XCTAssertFalse(caption.exists)
   }
   func testListeningSurvivesReleaseAndCancels() async throws {
     tap("T3")
@@ -149,11 +152,18 @@ import XCTest
   func testCancelledSpeechIgnoresLateResult() async throws {
     tap("T3")
     control("tutor").press(forDuration: 1.05)
-    try await wait(2.6)
+    let caption = app.staticTexts["speechCaption"].firstMatch
+    XCTAssertTrue(caption.wait(for: \.label, toEqual: "我想", timeout: 2))
+    let initialHeight = caption.frame.height
+    XCTAssertTrue(caption.wait(for: \.label, toEqual: "我想让家人看看花，应该怎么切换镜头？", timeout: 4))
+    XCTAssertGreaterThan(caption.frame.height, initialHeight)
+    XCTAssertFalse(caption.frame.intersects(control("inset").frame))
+    picture("输入文字自动增高")
     tap("说完了")
     XCTAssertTrue(app.staticTexts["正在转成文字"].waitForExistence(timeout: 1))
     tap("取消")
     try await wait(2.2)
+    XCTAssertFalse(caption.exists)
     assertQuietPractice()
     XCTAssertFalse(app.staticTexts["核对问题"].exists)
   }
@@ -224,6 +234,7 @@ import XCTest
     tap("T1")
     tap("用样例画面")
     assertGuide("请点右下角的双箭头，给家人看看花。", target: "flip")
+    XCTAssertEqual(app.staticTexts["speechCaption"].firstMatch.label, "请点右下角的双箭头，给家人看看花。")
     picture("进入切换练习")
     tap("inset")
     tap("tutor")
@@ -276,6 +287,7 @@ import XCTest
     tap("用样例画面")
     assertGuide("请点右下角的双箭头，给家人看看花。", target: "flip")
     XCTAssertTrue(control("tutor").wait(for: \.label, toEqual: "EasyStep 陪练，轻点重听，长按提问", timeout: 7))
+    XCTAssertFalse(app.staticTexts["speechCaption"].firstMatch.exists)
     tap("pause")
     tap("重新开始")
     assertGuide("请点右下角的双箭头，给家人看看花。", target: "flip")

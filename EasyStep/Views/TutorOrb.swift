@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct TutorOrb: View {
-  let width, minY, maxY: CGFloat
+  let width, minY, maxY, captionBottom: CGFloat
   @Environment(Practice.self) private var app
   @Environment(\.accessibilityReduceMotion) private var reduced
   @State private var origin: CGPoint?
@@ -45,7 +45,27 @@ struct TutorOrb: View {
       y: min(maxY - radius, max(minY + radius, p.y)))
   }
   private var point: CGPoint { bounded(app.orbPosition ?? .init(x: radius + 22, y: minY + radius)) }
+  // Keep captions inside the space to the left of the picture-in-picture feed.
+  private var caption: some View {
+    let left: CGFloat = 14
+    let right = width * 0.73 - 12
+    let gap = radius + 16
+    let fitsRight = right - point.x - gap >= 140
+    let fitsLeft = point.x - gap - left >= 140
+    let beside = fitsRight || fitsLeft
+    let x = fitsRight ? point.x + gap : left
+    let end = !fitsRight && fitsLeft ? point.x - gap : right
+    let above = point.y > (minY + captionBottom) / 2
+    let inset = beside ? -radius : gap
+    let top = above ? minY : max(minY, point.y + inset)
+    let bottom = above ? min(captionBottom, point.y - inset) : captionBottom
+    return SpeechCaption(text: app.voice.caption, speaking: phase == .speaking)
+      .frame(width: max(0, end - x), height: max(0, bottom - top), alignment: above ? .bottom : .top)
+      .offset(x: x, y: top)
+  }
+
   var body: some View {
+    if !app.voice.caption.isEmpty { caption }
     Image("Brand").resizable().scaledToFill()
       .frame(width: diameter, height: diameter)
       .clipShape(Circle())
@@ -117,5 +137,39 @@ struct TutorOrb: View {
         origin = nil
       }
       .position(point)
+  }
+}
+
+private struct SpeechCaption: View {
+  let text: String
+  let speaking: Bool
+
+  private var message: some View {
+    Text(text)
+      .font(.body.weight(.medium))
+      .lineSpacing(3)
+      .fixedSize(horizontal: false, vertical: true)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .accessibilityIdentifier("speechCaption")
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 5) {
+      Label(speaking ? "助手" : "您", systemImage: speaking ? "waveform" : "mic.fill")
+        .font(.subheadline.bold())
+        .foregroundStyle(Color(rgb: speaking ? 0x9CD4FF : 0x8DF2BF))
+        .fixedSize()
+      ViewThatFits(in: .vertical) {
+        message
+        ScrollView {
+          message
+        }
+        .defaultScrollAnchor(speaking ? .top : .bottom)
+      }
+    }
+    .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+    .foregroundStyle(.white)
+    .padding(.vertical, 11).padding(.horizontal, 13)
+    .background(Color(rgb: 0x102329).opacity(0.91), in: .rect(cornerRadius: 18))
   }
 }
