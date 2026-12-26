@@ -5,6 +5,15 @@ enum Route { case home, weChat, call, result }
 enum DialStep: Int, CaseIterable {
   case inbox, chat, tools, confirm
 
+  var screen: String {
+    switch self {
+    case .inbox: "微信列表"
+    case .chat: "女儿聊天"
+    case .tools: "更多功能"
+    case .confirm: "选择通话方式"
+    }
+  }
+
   var instruction: String {
     switch self {
     case .inbox: "请点“女儿”，打开聊天。"
@@ -63,19 +72,20 @@ enum Panel {
     large = prefs.bool(forKey: "large")
     voice.onQuestion = { [weak self] in self?.heard($0) }
     voice.onIncomplete = { [weak self] text in
-      guard let self, self.active, self.panel == nil else { return }
+      guard let self, self.tutorActive, self.panel == nil else { return }
       self.show(.ask)
       self.input = text
       self.warning = text.isEmpty ? "没听清，请再说一次或打字。" : "只听清了一部分，请修改或重新说。"
     }
     voice.onUnavailable = { [weak self] in
-      guard let self, self.active, self.panel == nil else { return }
+      guard let self, self.tutorActive, self.panel == nil else { return }
       self.show(.ask)
       self.warning = "本机语音识别不可用，请输入文字。"
     }
     voice.onAudioError = { [weak self] in self?.notify("暂时不能播放语音，请稍后再试。") }
   }
   var active: Bool { route == .call && runningSince != nil }
+  private var tutorActive: Bool { route == .weChat || active }
   var mayMeasure: Bool { lesson.live && lesson.on && lesson.rear }
   func notify(_ text: String) {
     noticeTask?.cancel()
@@ -106,6 +116,9 @@ enum Panel {
   func dismiss() {
     switch panel {
     case .pause, .exit, .fault: resume()
+    case .source:
+      show(nil)
+      goTo(.tools)
     case .denied: show(.source)
     case .review: show(.ask)
     default: show(nil)
@@ -120,19 +133,22 @@ enum Panel {
   func choose(_ topic: Topic, sample: Bool = false) {
     selectedTopic = topic
     useSample = sample || topic == .free
+    orbPosition = nil
     navigate(.weChat)
     goTo(.inbox)
   }
   func goTo(_ step: DialStep) {
     guard route == .weChat, panel == nil else { return }
+    notice = ""
     dialStep = step
-    if selectedTopic != .free { voice.say(Hint(step.instruction)) }
+    if selectedTopic == .free { invalidate() } else { present(Hint(step.instruction)) }
   }
   func confirmVideo() {
     guard route == .weChat, dialStep == .confirm, panel == nil else { return }
     if useSample {
       begin(live: false)
     } else {
+      invalidate()
       dialStep = .tools
       show(.source)
     }
@@ -186,7 +202,6 @@ enum Panel {
     clean = false
     motion = false
     previous = nil
-    orbPosition = nil
     accumulated = 0
     runningSince = nil
     route = .call
@@ -315,7 +330,7 @@ enum Panel {
     }
   }
   func tapOrb() {
-    guard active, !busy, panel == nil else { return }
+    guard tutorActive, !busy, panel == nil else { return }
     switch voice.phase {
     case .idle, .speaking: listen()
     case .preparing, .listening, .transcribing, .waiting: invalidate()
@@ -332,14 +347,41 @@ enum Panel {
     hint = next
     voice.say(next)
   }
+  private func question(_ text: String) -> Question {
+    if route == .weChat {
+      return Question(text, beforeCall: selectedTopic, screen: dialStep.screen)
+    }
+    return Question(text, lesson)
+  }
+  func localIntent(_ text: String) -> Intent? {
+    if let boundary = Question.localBoundary(text) { return boundary }
+    guard route == .weChat else { return nil }
+    if ["接通", "打出去", "打通"].contains(where: text.contains) { return .call_status }
+    if ["再说", "重播", "点哪", "按哪", "哪个按钮", "下一步", "接下来", "继续", "怎么打", "加号", "视频通话"]
+      .contains(where: text.contains) { return .continue_task }
+    return nil
+  }
   private func answer(_ tag: Intent) {
-    present(lesson.answer(tag))
+    guard route == .weChat else {
+      present(lesson.answer(tag))
+      return
+    }
+    switch tag {
+    case .outside: present(Hint("这里只能练模拟视频通话。"))
+    case .stay_off, .privacy_unclear: present(Hint("现在还没打开镜头，您可以先不拨打。"))
+    case .call_status, .sound_status: present(Hint("还没接通。这是模拟练习，不会拨出真实电话。"))
+    default: present(Hint(dialStep.instruction))
+    }
   }
   func heard(_ text: String) {
-    guard active, panel == nil else { return }
-    let q = Question(text, lesson)
-    if let tag = Question.localBoundary(text) {
+    guard tutorActive, panel == nil else { return }
+    if let tag = localIntent(text) {
       answer(tag)
+      return
+    }
+    if route == .weChat {
+      input = text
+      review()
       return
     }
     if text.contains("再说") || text.contains("重播") {
@@ -360,11 +402,11 @@ enum Panel {
       playGuide()
       return
     }
-    input = q.question
+    input = text
     review()
   }
   func review() {
-    let q = Question(input, lesson)
+    let q = question(input)
     guard q.valid else {
       show(.ask)
       warning = "请输入 1–120 字，请勿包含号码、邮箱或密码。"
@@ -374,9 +416,9 @@ enum Panel {
     show(.review)
   }
   func submit() {
-    let q = Question(input, lesson)
-    guard active, q.valid, panel == .review else { return }
-    if let local = Question.localBoundary(input) {
+    let q = question(input)
+    guard tutorActive, q.valid, panel == .review else { return }
+    if let local = localIntent(input) {
       answer(local)
       return
     }
@@ -390,7 +432,7 @@ enum Panel {
       guard let self else { return }
       switch ReplyDecision.resolve(
         tag, requested: current, current: self.ticket,
-        active: !Task.isCancelled && self.active && self.panel == nil)
+        active: !Task.isCancelled && self.tutorActive && self.panel == nil)
       {
       case .drop: return
       case .unavailable:

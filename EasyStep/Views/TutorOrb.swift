@@ -1,10 +1,19 @@
 import SwiftUI
 
+// Each page supplies the space clear of its controls. The same floating tutor spans both pages.
+struct TutorArea: PreferenceKey {
+  static let defaultValue: Anchor<CGRect>? = nil
+  static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+    value = nextValue() ?? value
+  }
+}
+
 struct TutorOrb: View {
   static let name = "小栗"
   static let title = "语音助手\(name)"
 
-  let width, minY, maxY, captionBottom: CGFloat
+  let size: CGSize
+  let area: CGRect
   @Environment(Practice.self) private var app
   @Environment(\.accessibilityReduceMotion) private var reduced
   @State private var origin: CGPoint?
@@ -12,6 +21,15 @@ struct TutorOrb: View {
   private var diameter: CGFloat { app.large ? 76 : max(60, min(width * 0.167, 78)) }
   private var radius: CGFloat { diameter / 2 }
   private var phase: OrbPhase { app.voice.phase }
+  private var width: CGFloat { size.width }
+  private var inCall: Bool { app.route == .call }
+  private var hasControls: Bool { phase == .listening || phase == .transcribing }
+  private var controlsY: CGFloat { inCall ? size.height * 0.59 : area.maxY - 44 }
+  private var minY: CGFloat { area.minY + (inCall ? 0 : 12) }
+  private var maxY: CGFloat {
+    hasControls ? controlsY - 44 : area.maxY - (inCall ? 0 : 12)
+  }
+  private var captionBottom: CGFloat { inCall ? controlsY - 44 : maxY }
   private var feedback: String {
     #if DEBUG
       if !app.testIntent.isEmpty { return app.testIntent }
@@ -45,7 +63,7 @@ struct TutorOrb: View {
   // Keep captions inside the space to the left of the picture-in-picture feed.
   private var caption: some View {
     let left: CGFloat = 14
-    let right = width * 0.73 - 12
+    let right = inCall ? width * 0.73 - 12 : width - 14
     let gap = radius + 16
     let fitsRight = right - point.x - gap >= 140
     let fitsLeft = point.x - gap - left >= 140
@@ -62,7 +80,33 @@ struct TutorOrb: View {
   }
 
   var body: some View {
-    if !app.voice.caption.isEmpty { caption }
+    ZStack(alignment: .topLeading) {
+      if !app.voice.caption.isEmpty { caption }
+      avatar
+      if hasControls { controls }
+    }
+  }
+
+  private var controls: some View {
+    HStack(spacing: 12) {
+      if app.voice.phase == .listening {
+        Text("正在听").fontWeight(.medium)
+        Button("说完了") { app.voice.finishListening() }
+          .padding(.horizontal, 16).frame(minHeight: 48)
+          .background(Color.pine, in: Capsule())
+      } else {
+        ProgressView().tint(.white)
+        Text("正在转成文字")
+      }
+      Button("取消") { app.tapOrb() }.frame(minWidth: 50, minHeight: 48)
+    }
+    .font(.system(size: app.large ? 21 : 18, weight: .semibold))
+    .foregroundStyle(.white).padding(.horizontal, 18).padding(.vertical, 8)
+    .background(.black.opacity(0.82), in: Capsule())
+    .position(x: width / 2, y: controlsY)
+  }
+
+  private var avatar: some View {
     Image("Brand").resizable().scaledToFill()
       .frame(width: diameter, height: diameter)
       .clipShape(Circle())

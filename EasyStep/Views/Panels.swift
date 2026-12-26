@@ -98,14 +98,18 @@ struct PanelView: View {
       case .review:
         Text(app.input).padding().frame(maxWidth: .infinity, alignment: .leading).background(
           Color.mist, in: .rect(cornerRadius: 15))
-        let a = app.lesson
-        let recent = [
-          "start": "刚开始", "mute": "关麦克风", "unmute": "开麦克风", "open": "开摄像头", "close": "关摄像头",
-          "flip": "切换镜头",
-        ]
-        Text("\(a.topic.name) · \(a.direction)" + (a.on ? "" : a.rear ? "（记住后置）" : "（记住前置）"))
-        Text((a.muted ? "麦克风已关" : "麦克风已开") + " · " + (recent[a.last] ?? "刚开始") + " · 一级解释")
-        let local = Question.localBoundary(app.input) != nil
+        if app.route == .weChat {
+          Text("\(app.selectedTopic.name) · \(app.dialStep.screen) · 尚未通话")
+        } else {
+          let a = app.lesson
+          let recent = [
+            "start": "刚开始", "mute": "关麦克风", "unmute": "开麦克风", "open": "开摄像头", "close": "关摄像头",
+            "flip": "切换镜头",
+          ]
+          Text("\(a.topic.name) · \(a.direction)" + (a.on ? "" : a.rear ? "（记住后置）" : "（记住前置）"))
+          Text((a.muted ? "麦克风已关" : "麦克风已开") + " · " + (recent[a.last] ?? "刚开始") + " · 一级解释")
+        }
+        let local = app.localIntent(app.input) != nil
         Text(local ? "这句可以在本机处理，无需发送。" : "只发送以上问题和状态给同济模型服务，不发送录音或画面。").foregroundStyle(Color.muted)
         Action(local ? "在本机回答" : "确认发送") { app.submit() }
         Action("修改问题", .outlined) { app.show(.ask) }

@@ -4,7 +4,6 @@ import SwiftUI
 struct WeChatPractice: View {
   @Environment(Practice.self) private var app
   @Environment(\.accessibilityReduceMotion) private var reduced
-  @State private var correction: String?
   @State private var opened = Date()
 
   private var step: DialStep { app.dialStep }
@@ -27,7 +26,7 @@ struct WeChatPractice: View {
         if step == .inbox {
           inbox
         } else {
-          conversation
+          conversation.anchorPreference(key: TutorArea.self, value: .bounds) { $0 }
         }
       }
       .accessibilityHidden(step == .confirm)
@@ -39,7 +38,6 @@ struct WeChatPractice: View {
         }
       }
       if step != .inbox {
-        instruction.background(step == .confirm ? Color.black.opacity(0.5) : Color.clear)
         if step == .confirm {
           callOptions.transition(.move(edge: .bottom))
         } else {
@@ -51,7 +49,6 @@ struct WeChatPractice: View {
     .font(.system(size: app.large ? 21 : 17))
     .foregroundStyle(Color(rgb: 0x191919))
     .background(canvas.ignoresSafeArea())
-    .onChange(of: step) { correction = nil }
     .accessibilityAction(.escape) {
       if step == .confirm { move(.tools) } else { back() }
     }
@@ -69,15 +66,19 @@ struct WeChatPractice: View {
   }
 
   private func redirect(_ message: String? = nil) {
-    correction = message ?? "请看金色光圈。" + step.instruction
-    if app.selectedTopic != .free { app.voice.say(Hint(correction ?? step.instruction)) }
+    let line = message ?? "请看金色光圈。" + step.instruction
+    if app.selectedTopic == .free { app.notify(line) } else { app.present(Hint(line)) }
   }
 
   private var navigation: some View {
     ZStack {
-      Text(step == .inbox ? "微信" : "女儿")
-        .font(.system(size: app.large ? 22 : 17, weight: .medium))
-        .accessibilityAddTraits(.isHeader)
+      VStack(spacing: 1) {
+        Text(step == .inbox ? "微信" : "女儿")
+          .font(.system(size: app.large ? 22 : 17, weight: .medium))
+          .accessibilityAddTraits(.isHeader)
+        Text("模拟练习  \(step.rawValue + 1)/\(DialStep.allCases.count)")
+          .font(.system(size: 12)).foregroundStyle(.secondary)
+      }
       HStack {
         Button(action: back) {
           Image(systemName: "chevron.left").font(.system(size: 19, weight: .regular))
@@ -139,8 +140,7 @@ struct WeChatPractice: View {
       .accessibilityLabel("女儿")
       .accessibilityIdentifier("daughter")
       Divider().padding(.leading, 74)
-      instruction.padding(.top, 14)
-      Spacer(minLength: 0)
+      Color.clear.anchorPreference(key: TutorArea.self, value: .bounds) { $0 }
       HStack(spacing: 0) {
         tab("Inbox", "微信", selected: true)
         tab("Contacts", "通讯录")
@@ -358,46 +358,6 @@ struct WeChatPractice: View {
     .background(alignment: .bottom) {
       Color.clear.frame(height: 10).background(.white, ignoresSafeAreaEdges: .bottom)
     }
-    .accessibilityAddTraits(.isModal)
-  }
-
-  private var instruction: some View {
-    HStack(alignment: .center, spacing: 11) {
-      Image("Brand").resizable().scaledToFill().frame(width: 48, height: 48).clipShape(.circle)
-        .overlay {
-          Circle().stroke(
-            app.voice.phase == .speaking ? Color(rgb: 0x359DFF) : Color.white, lineWidth: 2
-          )
-          .padding(-2).shadow(color: .black.opacity(0.14), radius: 4)
-        }
-        .accessibilityHidden(true)
-      VStack(alignment: .leading, spacing: 4) {
-        HStack(spacing: 5) {
-          if app.voice.phase == .speaking {
-            Image(systemName: "waveform").accessibilityHidden(true)
-          }
-          Text(TutorOrb.name)
-          Spacer(minLength: 4)
-          Text("模拟练习  \(step.rawValue + 1)/\(DialStep.allCases.count)")
-            .font(.system(size: app.large ? 15 : 13)).foregroundStyle(.white.opacity(0.8))
-        }
-        .font(.system(size: app.large ? 17 : 15, weight: .semibold))
-        .foregroundStyle(Color(rgb: 0x9CD4FF))
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("dialProgress")
-        .accessibilityValue(app.voice.phase == .speaking ? "正在播报" : "文字提示")
-        Text(correction ?? step.instruction)
-          .font(.system(size: app.large ? 21 : 17, weight: .medium))
-          .lineSpacing(3).fixedSize(horizontal: false, vertical: true)
-          .accessibilityIdentifier("dialHint")
-      }
-      .padding(.vertical, 11).padding(.horizontal, 14)
-      .background(Color(rgb: 0x172B30), in: .rect(cornerRadius: 17))
-      .foregroundStyle(.white)
-      .transaction { $0.animation = nil }
-    }
-    .frame(maxWidth: 460)
-    .padding(.horizontal, 16).padding(.vertical, 12)
   }
 }
 

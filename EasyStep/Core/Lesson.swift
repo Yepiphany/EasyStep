@@ -133,6 +133,13 @@ struct Question: Codable {
     muted = lesson.muted
     last = lesson.last
   }
+  init(_ text: String, beforeCall topic: Topic, screen: String) {
+    question = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    task = topic.rawValue
+    video = "not_started"
+    muted = false
+    last = screen
+  }
   var valid: Bool {
     let s = question.precomposedStringWithCompatibilityMapping.replacingOccurrences(
       of: #"[\s().\-·]"#, with: "", options: .regularExpression)

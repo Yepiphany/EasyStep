@@ -21,12 +21,21 @@ struct Root: View {
   var body: some View {
     ZStack {
       Color.paper.ignoresSafeArea()
-      Group {
+      ZStack {
         switch app.route {
         case .home: Home()
         case .weChat: WeChatPractice()
         case .result: ResultPage()
         case .call: CallPage()
+        }
+      }
+      .overlayPreferenceValue(TutorArea.self) { area in
+        if let area {
+          GeometryReader { geometry in
+            TutorOrb(size: geometry.size, area: geometry[area])
+          }
+          .ignoresSafeArea()
+          .opacity(app.panel?.coversCamera == true ? 0 : 1)
         }
       }
       .allowsHitTesting(app.panel == nil)
