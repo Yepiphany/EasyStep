@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="800" viewBox="0 0 400 800">
+  <!-- Open sky over the lake -->
+  <rect width="400" height="800" fill="#87D6F3"/>
+  <path d="M0 250Q137 233 248 257T400 239V400H0Z" fill="#ACE7F7"/>
+  <path d="M0 189Q19 178 39 185C45 153 91 145 104 182Q126 178 134 198
+           Q158 198 173 211H0Z" fill="#FFFEF5"/>
+  <path d="M202 208Q221 193 239 196C248 162 295 161 303 190Q329 184 348 208Z" fill="#EAF9FF"/>
+  <path d="M173 153Q185 150 193 162Q197 149 210 146M222 129Q231 127 238 135Q242 124 251 123"
+        fill="none" stroke="#408BAF" stroke-width="4" stroke-linecap="round"/>
+
+  <!-- Hills and the wooded far shore -->
+  <path d="M0 300Q49 245 85 264L183 322Q213 332 250 300Q326 232 360 260L400 290V394H0Z"
+        fill="#74B5D6"/>
+  <path d="M0 273C56 284 85 340 183 344C265 364 310 304 400 285V386H0Z" fill="#438FB0"/>
+  <path d="M0 305Q26 306 51 334Q77 327 106 354H279Q307 328 331 332Q362 301 400 308V374H0Z"
+        fill="#579F86"/>
+  <path d="M0 333Q18 322 38 341Q52 335 69 350Q83 347 90 360H299Q321 341 335 348
+           Q350 332 369 340Q381 325 400 329V373H0Z" fill="#287E78"/>
+
+  <!-- Sunlit water and a sailboat -->
+  <path d="M0 365H400V600H0Z" fill="#58C5D7"/>
+  <path d="M0 365H400V373H0ZM0 382H54L30 387H0ZM309 378H377L348 381H309Z
+           M0 423H74L28 429H0ZM292 408H400V413H344Z" fill="#ABEBEA"/>
+  <path d="M0 448Q91 459 139 443L400 434V600H0Z" fill="#329EBD"/>
+  <path d="M346 383V421H320Z" fill="#FFFDF3"/>
+  <path d="M350 391L368 421H350Z" fill="#FFD16C"/>
+  <path d="M315 425H374L365 435H325Z" fill="#C9563C"/>
+  <path d="M319 440H370L348 444ZM358 457H400V462H379ZM4 406H45L20 409H4Z
+           M8 472H52L35 476H8ZM313 492H386L361 496H313Z" fill="#9FECEF"/>
+
+  <!-- Meadow along the near bank -->
+  <path d="M0 490Q64 506 192 535Q327 519 400 504V800H0Z" fill="#B4D978"/>
+  <path d="M0 526Q77 524 165 552Q331 526 400 524V800H0Z" fill="#61AE78"/>
+  <path d="M0 545Q64 536 94 606L347 595Q372 550 400 547V800H0Z" fill="#328D71"/>
+
+  <!-- Hair behind the shoulders -->
+  <path d="M77 326C78 253 145 214 204 231C275 224 309 300 298 364
+           C290 424 317 449 337 451Q331 464 314 467Q324 476 339 476
+           C326 511 269 531 199 524C130 543 51 515 37 480Q53 480 60 466
+           Q38 461 32 444C66 449 63 381 77 326Z" fill="#332F36"/>
+  <path d="M86 356C85 414 94 465 46 454Q80 481 96 431Q93 479 58 487
+           Q107 500 129 447Z" fill="#4B3D41"/>
+  <path d="M282 382Q281 444 317 457Q297 458 285 444Q294 477 324 481
+           Q295 493 268 464Z" fill="#4B3D41"/>
+
+  <!-- Coral blouse and rounded ivory collar -->
+  <path d="M-24 800L-6 637C3 547 50 523 140 499L237 499C328 519 382 544 397 635
+           L422 800Z" fill="#DB5946"/>
+  <path d="M0 672Q24 602 33 546Q69 515 153 498L239 499Q306 510 350 543
+           Q364 615 400 672V800H0Z" fill="#EF7055"/>
+  <path d="M43 800Q43 668 55 615Q56 721 78 800ZM350 800Q350 685 334 614Q331 724 310 800Z" fill="#CC4C40"/>
+  <path d="M154 439L151 500Q148 510 133 517Q150 544 191 553Q235 548 254 515
+           Q236 510 231 496L228 441Z" fill="#FFC69A"/>
+  <path d="M152 492L154 451L228 452L231 495Q194 520 152 492Z" fill="#EA926C"/>
+  <path d="M149 486Q151 514 192 541C154 573 109 551 100 512Q120 495 149 486Z
+           M232 485Q231 512 192 541C231 574 279 550 286 511Q264 495 232 485Z" fill="#FFF6DF"/>
+  <path d="M192 545V800" fill="none" stroke="#DB5843" stroke-width="4"/>
+  <circle cx="192" cy="573" r="6" fill="#FFF6DF"/>
+  <circle cx="192" cy="633" r="6" fill="#FFF6DF"/>
+
+  <!-- Face -->
+  <g transform="rotate(-4 188 375)">
+    <path d="M84 386C48 313 91 224 161 219Q194 214 219 229C267 223 322 292 285 384Z" fill="#3C3439"/>
+    <ellipse cx="93" cy="391" rx="18" ry="25" fill="#F0A17C"/>
+    <ellipse cx="282" cy="391" rx="18" ry="25" fill="#F0A17C"/>
+    <path d="M94 341Q98 258 186 259Q276 264 281 343L277 396
+             C274 442 232 483 190 485C148 485 105 444 100 403Z" fill="#FFCAA1"/>
+    <path d="M99 386L91 340L162 268L230 266L282 320L278 378
+             Q244 351 222 296Q181 343 103 360Z" fill="#FAB388"/>
+    <path d="M92 388C49 307 96 222 163 219Q201 212 224 235
+             C263 213 329 307 282 385L274 352Q236 331 221 282
+             Q178 333 101 349L98 387Z" fill="#3C3439"/>
+    <path d="M81 344C79 257 154 211 218 240Q182 239 152 258Q119 280 108 310
+             Q142 296 176 266Q143 314 81 344Z" fill="#514247"/>
+    <path d="M225 241Q279 235 297 332Q280 304 262 285Q265 302 274 315
+             Q243 291 225 241" fill="#514247"/>
+    <path d="M105 291Q132 243 187 240M241 250Q264 255 278 287" fill="none"
+          stroke="#715950" stroke-width="7" stroke-linecap="round"/>
+    <path d="M83 366Q73 397 93 440Q81 398 99 361L102 330Z
+             M275 345Q286 399 269 428Q303 398 291 350Z" fill="#3C3439"/>
+    <circle cx="91" cy="417" r="7.5" fill="#FFCE67"/>
+    <circle cx="283" cy="417" r="7.5" fill="#FFCE67"/>
+    <circle cx="89" cy="415" r="3" fill="#FFF6DC"/>
+    <circle cx="281" cy="415" r="3" fill="#FFF6DC"/>
+
+    <!-- Brows, eyes and smile -->
+    <g fill="none" stroke-linecap="round">
+      <path d="M121 351Q138 338 158 348M211 348Q231 338 251 351" stroke="#5B4036" stroke-width="5"/>
+      <path d="M184 380L178 400L188 402" stroke="#DA8560" stroke-width="3.5" stroke-linejoin="round"/>
+    </g>
+    <path d="M122 378Q137 356 158 376Q146 392 122 378ZM213 376Q234 356 249 378Q226 392 213 376Z" fill="#FFF9ED"/>
+    <g fill="#453632">
+      <ellipse cx="141" cy="376" rx="9.5" ry="11"/>
+      <ellipse cx="230" cy="376" rx="9.5" ry="11"/>
+      <path d="M117 367L126 371Q143 355 161 377Q140 364 124 381Q120 378 117 367Z
+               M254 367L245 371Q228 355 210 377Q231 364 247 381Q251 378 254 367Z"/>
+    </g>
+    <g fill="#FFF9EA">
+      <circle cx="144" cy="372" r="3"/>
+      <circle cx="233" cy="372" r="3"/>
+    </g>
+    <ellipse cx="132" cy="404" rx="18" ry="9" fill="#F69A79"/>
+    <ellipse cx="241" cy="404" rx="18" ry="9" fill="#F69A79"/>
+    <path d="M154 418Q186 432 219 418Q188 475 154 418" fill="#A64038"/>
+    <path d="M160 421Q186 430 213 421Q187 446 160 421" fill="#FFFEF5"/>
+    <path d="M174 440Q186 434 200 440Q187 449 174 440Z" fill="#E87564"/>
+  </g>
+</svg>

@@ -102,17 +102,10 @@ struct CallPage: View {
   }
   @ViewBuilder func pane(own: Bool, w: CGFloat, h: CGFloat, small: Bool) -> some View {
     let a = app.lesson
-    let description = own ? "\(a.source)，\(a.direction)" : "对方画面"
+    let description = own ? "\(a.source)，\(a.direction)" : "女儿的画面"
     let feed = ZStack {
       if !own {
-        RadialGradient(
-          colors: [Color(rgb: 0x748784), Color(rgb: 0x364946)], center: .init(x: 0.79, y: 0.25),
-          startRadius: 0, endRadius: h * 0.86)
-        Image(systemName: "person.crop.circle.fill").resizable().scaledToFit().foregroundStyle(
-          .white.opacity(0.57)
-        )
-        .frame(width: w * (small ? 0.54 : 0.38))
-        .offset(y: h * 0.032)
+        Image("DaughterFrame").resizable().scaledToFill()
       } else if !a.on {
         Color(rgb: 0x222426)
         VStack(spacing: 5) {

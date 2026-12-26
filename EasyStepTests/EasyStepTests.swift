@@ -453,17 +453,22 @@ import XCTest
     let main = app.images["mainFeed"]
     let center = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
     XCTAssertFalse(app.buttons["mainFeed"].exists)
-    XCTAssertEqual(main.label, "对方画面")
+    XCTAssertEqual(main.label, "女儿的画面")
     center.tap()
-    XCTAssertEqual(main.label, "对方画面")
+    XCTAssertEqual(main.label, "女儿的画面")
     XCTAssertTrue(control("inset").label.contains("前置"))
+    picture("女儿主画面")
     tap("inset")
     XCTAssertTrue(main.label.contains("前置"))
     center.tap()
     XCTAssertTrue(main.label.contains("前置"))
-    XCTAssertTrue(control("inset").label.contains("对方画面"))
+    XCTAssertTrue(control("inset").label.contains("女儿的画面"))
+    picture("女儿小窗")
     tap("inset")
-    XCTAssertEqual(main.label, "对方画面")
+    XCTAssertEqual(main.label, "女儿的画面")
+    tap("video")
+    XCTAssertTrue(control("inset").label.contains("画面已关闭"))
+    XCTAssertEqual(main.label, "女儿的画面")
   }
   private func assertCompleted() {
     let title = app.staticTexts["outcome"]
