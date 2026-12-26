@@ -72,19 +72,15 @@ struct WeChatPractice: View {
 
   private var navigation: some View {
     ZStack {
-      VStack(spacing: 1) {
-        Text(step == .inbox ? "微信" : "女儿")
-          .font(.system(size: app.large ? 22 : 17, weight: .medium))
-          .accessibilityAddTraits(.isHeader)
-        Text("模拟练习  \(step.rawValue + 1)/\(DialStep.allCases.count)")
-          .font(.system(size: 12)).foregroundStyle(.secondary)
-      }
+      Text(step == .inbox ? "微信" : "女儿")
+        .font(.system(size: app.large ? 22 : 17, weight: .medium))
+        .accessibilityAddTraits(.isHeader)
       HStack {
         Button(action: back) {
           Image(systemName: "chevron.left").font(.system(size: 19, weight: .regular))
             .frame(width: 48, height: 46).contentShape(Rectangle())
         }
-        .accessibilityLabel(step == .inbox ? "返回练习首页" : "返回微信列表")
+        .accessibilityLabel(step == .inbox ? "返回首页" : "返回微信列表")
         .accessibilityIdentifier("chatBack")
         Spacer()
         Button {

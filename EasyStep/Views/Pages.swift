@@ -112,7 +112,7 @@ struct Home: View {
           Text("EasyStep").font(.system(size: 22, weight: .bold)).tracking(-0.7)
           Spacer(minLength: 0)
         }
-        Text("模拟视频通话").font(.largeTitle.bold()).padding(.top, g.size.height > 720 ? 22 : 5).padding(
+        Text("视频通话").font(.largeTitle.bold()).padding(.top, g.size.height > 720 ? 22 : 5).padding(
           .bottom, 6
         )
         .accessibilityIdentifier("homeTitle")
@@ -164,7 +164,7 @@ struct ResultPage: View {
       }.frame(maxWidth: .infinity, minHeight: 228).background(
         Color.mist, in: .rect(cornerRadius: 26))
       Spacer()
-      Action("再练一次", a.completed ? .outlined : .solid) {
+      Action("再来一次", a.completed ? .outlined : .solid) {
         app.choose(a.topic)
       }
       Action("返回首页", .soft) { app.navigate(.home) }

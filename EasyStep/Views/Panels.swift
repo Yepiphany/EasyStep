@@ -10,7 +10,7 @@ struct PanelView: View {
     case .source: nil
     case .denied: "相机不可用"
     case .pause: "已暂停"
-    case .exit: "结束练习？"
+    case .exit: "结束通话？"
     case .fault: "镜头暂不可用"
     case .ask: "输入问题"
     case .review: "核对问题"
@@ -74,21 +74,21 @@ struct PanelView: View {
         Text(TutorOrb.title).font(.headline)
         Text("轻点头像，看到绿圈就可以说话。再点一次可以取消，拖动头像可以换位置。")
         Text("自由练习时，\(TutorOrb.name)只在您提问后回答。点右上角的小窗可以交换大小窗。")
-        Text(Classifier.configured ? "在线提问使用同济 DeepSeek。发送前请核对问题和练习状态。" : "未配置在线服务，仍可使用本机语音指引。")
+        Text(Classifier.configured ? "在线提问使用同济 DeepSeek。发送前请核对问题和当前状态。" : "未配置在线服务，仍可使用本机语音指引。")
           .foregroundStyle(Color.muted)
       case .pause:
         Text(app.lesson.goal).font(.headline)
         Text(app.lesson.source).foregroundStyle(Color.muted)
-        Action("继续练习") { app.resume() }
+        Action("继续通话") { app.resume() }
         Action("重新开始", .outlined) { app.choose(app.lesson.topic) }
-        Action("结束练习", .danger) { app.show(.exit) }
+        Action("结束通话", .danger) { app.show(.exit) }
       case .exit:
-        Action("结束练习") { app.finish() }
-        Action("继续练习", .plain) { app.resume() }
+        Action("结束通话") { app.finish() }
+        Action("继续通话", .plain) { app.resume() }
       case .fault:
         Action("重试") { app.resume() }
-        Action("用样例重新练习", .outlined) { app.choose(app.lesson.topic, sample: true) }
-        Action("结束练习", .danger) { app.finish() }
+        Action("用样例重新开始", .outlined) { app.choose(app.lesson.topic, sample: true) }
+        Action("结束通话", .danger) { app.finish() }
       case .ask:
         TextField("请勿填写个人信息", text: $model.input, axis: .vertical)
           .lineLimit(2...5).padding().background(Color.mist, in: .rect(cornerRadius: 15))

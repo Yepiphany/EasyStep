@@ -84,7 +84,7 @@ struct Lesson {
     }
     if level == 3 { return on ? Hint("请点右下角的双箭头。", 3, .flip) : Hint("请点“摄像头已关”。", 3, .camera) }
     if level == 2 { return Hint(!on ? "先让画面重新出现。" : rear ? "让镜头转回您这一面。" : "让镜头朝向手机背面。", 2) }
-    if ["mute", "unmute"].contains(last) { return Hint("只改了模拟声音，镜头没变。", 1) }
+    if ["mute", "unmute"].contains(last) { return Hint("麦克风只管声音，镜头没变。", 1) }
     if !on { return Hint(rear ? "重开后仍是后置画面。" : "通话还在，打开后先看到自己。", 1) }
     return Hint(rear ? "镜头朝向手机背面。" : "镜头朝向您。", 1)
   }
@@ -93,8 +93,8 @@ struct Lesson {
     switch intent {
     case .privacy_unclear: return Hint("想关着画面，还是展示东西？", 1)
     case .unclear: return Hint("您想问画面，还是声音？", 1)
-    case .outside: return Hint("这里只能练模拟视频通话。")
-    case .call_status: return Hint("模拟通话还在，\(direction)。", 1)
+    case .outside: return Hint("我只能解答视频通话相关的问题。")
+    case .call_status: return Hint("您还在通话页面，\(direction)。", 1)
     case .sound_status: return Hint(muted ? "麦克风已关，画面不受影响。" : "麦克风已开，画面不受影响。", 1)
     case .stay_off: keepOff = true
     case .show_item, .show_self, .restore:

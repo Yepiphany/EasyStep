@@ -4,16 +4,18 @@ process.chdir(path.resolve(__dirname,'..'))
 const src=fs.readFileSync('prototype/index.html','utf8'),out='EasyStep/Resources/'
 const clips=JSON.parse(src.split('const voiceClips=')[1].split('\n')[0])
 const map={}
+// These voice lines have native wording and recordings that differ from the web prototype.
+const nativeClips=new Set(['line13','line27','line30','line31','line32'])
 const unused=new Set(['请自己把书展示给家人，再切回自己。','请自己恢复画面，给家人看杯子，再切回自己。','辅助完成','独立恢复','独立切换','无提示完成'])
 for(const [i,[key,v]] of Object.entries(clips).entries()){
  if(unused.has(key))continue
  const name='line'+i
+ if(nativeClips.has(name))continue
  fs.writeFileSync(out+name+'.m4a',Buffer.from(v,'base64'))
  map[key]=name
 }
-// Keep the native app's pre-call instructions when refreshing the original clips.
 const existing=JSON.parse(fs.readFileSync(out+'lines.json','utf8'))
-for(const [line,name] of Object.entries(existing)) if(name.startsWith('chat')) map[line]=name
+for(const [line,name] of Object.entries(existing)) if(name.startsWith('chat')||nativeClips.has(name)) map[line]=name
 fs.writeFileSync(out+'lines.json',JSON.stringify(map,null,2))
 ;(async()=>{
 const browser=await chromium.launch({channel:'chrome',headless:true})

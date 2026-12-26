@@ -2,7 +2,7 @@ import AVFoundation
 import SwiftUI
 
 enum Route { case home, weChat, call, result }
-enum DialStep: Int, CaseIterable {
+enum DialStep {
   case inbox, chat, tools, confirm
 
   var screen: String {
@@ -367,9 +367,9 @@ enum Panel {
       return
     }
     switch tag {
-    case .outside: present(Hint("这里只能练模拟视频通话。"))
+    case .outside: present(Hint("我只能解答视频通话相关的问题。"))
     case .stay_off, .privacy_unclear: present(Hint("现在还没打开镜头，您可以先不拨打。"))
-    case .call_status, .sound_status: present(Hint("还没接通。这是模拟练习，不会拨出真实电话。"))
+    case .call_status, .sound_status: present(Hint("还没接通。这里不会拨出真实电话。"))
     default: present(Hint(dialStep.instruction))
     }
   }
@@ -396,7 +396,7 @@ enum Panel {
       present(lesson.teaching(2))
       return
     }
-    if text.contains("继续练习") || text.contains("继续原任务") {
+    if text.contains("继续通话") || text.contains("继续练习") || text.contains("继续原任务") {
       lesson.keepOff = false
       hint = nil
       playGuide()

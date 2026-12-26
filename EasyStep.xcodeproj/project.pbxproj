@@ -44,7 +44,7 @@
     INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
     INFOPLIST_KEY_UILaunchScreen_Generation = YES;
     INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
-    INFOPLIST_KEY_NSCameraUsageDescription = "用本机前后摄像头练习切换，画面只在此设备显示，不保存或发送。";
+    INFOPLIST_KEY_NSCameraUsageDescription = "用于切换本机前后摄像头，画面只在此设备显示，不保存或发送。";
     INFOPLIST_KEY_NSMotionUsageDescription = "在后置预览时测量手机晃动，仅在本机显示。";
     INFOPLIST_KEY_NSMicrophoneUsageDescription = "仅在主动试说时采集问题供本机转写。";
     INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "在本机把问题转成文字，录音不会上传。";
@@ -65,7 +65,7 @@
     INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
     INFOPLIST_KEY_UILaunchScreen_Generation = YES;
     INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
-    INFOPLIST_KEY_NSCameraUsageDescription = "用本机前后摄像头练习切换，画面只在此设备显示，不保存或发送。";
+    INFOPLIST_KEY_NSCameraUsageDescription = "用于切换本机前后摄像头，画面只在此设备显示，不保存或发送。";
     INFOPLIST_KEY_NSMotionUsageDescription = "在后置预览时测量手机晃动，仅在本机显示。";
     INFOPLIST_KEY_NSMicrophoneUsageDescription = "仅在主动试说时采集问题供本机转写。";
     INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "在本机把问题转成文字，录音不会上传。";

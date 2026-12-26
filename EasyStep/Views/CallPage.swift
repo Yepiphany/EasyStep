@@ -77,7 +77,7 @@ struct CallPage: View {
         Image(systemName: "rectangle.on.rectangle").frame(width: 48, height: 48).contentShape(
           Rectangle())
       }
-      .accessibilityLabel("暂停练习").accessibilityIdentifier("pause")
+      .accessibilityLabel("暂停通话").accessibilityIdentifier("pause")
       Spacer()
       TimelineView(.periodic(from: .now, by: 1)) { _ in
         let now = ProcessInfo.processInfo.systemUptime
@@ -99,13 +99,13 @@ struct CallPage: View {
         .disabled(app.busy)
       } else {
         Image(systemName: "plus").frame(width: 48, height: 48)
-          .accessibilityLabel("通话加号，练习中不可用")
+          .accessibilityLabel("通话加号，暂不可用")
       }
     }.font(.system(size: 21)).foregroundStyle(.white).padding(.horizontal, 6).shadow(radius: 3)
   }
   @ViewBuilder func pane(own: Bool, w: CGFloat, h: CGFloat, small: Bool) -> some View {
     let a = app.lesson
-    let description = own ? "\(a.source)，\(a.direction)" : "模拟对方画面"
+    let description = own ? "\(a.source)，\(a.direction)" : "对方画面"
     let feed = ZStack {
       if !own {
         RadialGradient(
