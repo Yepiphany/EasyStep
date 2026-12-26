@@ -92,8 +92,12 @@ struct TutorOrb: View {
   private var controls: some View {
     HStack(spacing: 12) {
       if phase.canSendRecording {
-        Text(phase == .listening ? "正在听" : "录音已停止")
-          .lineLimit(1).minimumScaleFactor(0.8)
+        if phase == .listening {
+          RecordingWaveform(voice: app.voice)
+            .frame(width: max(72, min(112, width - 224)), height: 36)
+        } else {
+          Text("录音已停止").lineLimit(1).minimumScaleFactor(0.8)
+        }
         Button("说完了") { app.voice.sendRecording() }
           .padding(.horizontal, 16).frame(minHeight: 48)
           .background(Color.pine, in: Capsule())
@@ -155,6 +159,32 @@ struct TutorOrb: View {
       }
       .onDisappear { origin = nil }
       .position(point)
+  }
+}
+
+private struct RecordingWaveform: View {
+  let voice: Voice
+  @Environment(\.accessibilityReduceMotion) private var reduced
+  private static let peaks: [CGFloat] = [36, 24, 14, 28, 19, 10, 17, 10, 5]
+
+  var body: some View {
+    let levels = voice.recordingLevels
+    let radius = Self.peaks.count - 1
+    HStack(spacing: 3) {
+      ForEach(-radius...radius, id: \.self) { index in
+        let distance = abs(index)
+        let level = distance < levels.count ? CGFloat(levels[distance]) : 0
+        let amplitude = 0.32 + 0.68 * level
+        Capsule()
+          .fill(Color(rgb: 0x72F6BB))
+          .frame(height: 4 + (Self.peaks[distance] - 4) * amplitude)
+      }
+    }
+    .animation(reduced ? nil : .easeOut(duration: 0.09), value: levels)
+    .accessibilityElement(children: .ignore)
+    .accessibilityAddTraits(.isImage)
+    .accessibilityLabel("正在录音")
+    .accessibilityIdentifier("recordingWaveform")
   }
 }
 

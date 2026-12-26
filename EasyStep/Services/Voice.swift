@@ -28,6 +28,7 @@ final class Voice: NSObject {
   private var textTimeout: Task<Void, Never>?
   private var engine = AVAudioEngine()
   @ObservationIgnored private var input: SpeechInput?
+  private(set) var recordingLevels: [Float] = []
   private var encodingTask: Task<Void, Never>?
   private var timeout: Task<Void, Never>?
   private(set) var caption = ""
@@ -102,6 +103,7 @@ final class Voice: NSObject {
   private func endCapture() {
     timeout?.cancel()
     timeout = nil
+    recordingLevels.removeAll(keepingCapacity: true)
     if installed {
       engine.stop()
       engine.inputNode.removeTap(onBus: 0)
@@ -277,7 +279,9 @@ final class Voice: NSObject {
         return
       }
       beginCapture(sampleRate: 16_000, v)
-      receive(Array(repeating: 0.1, count: 8000), v)
+      for level: Float in [0.01, 0.02, 0.05, 0.014, 0.035, 0.09, 0.022, 0.055, 0.1] {
+        receive(Array(repeating: level, count: 960), v)
+      }
       if fixture == .voiceSample { receive(Array(repeating: 0, count: 16_000 * 4), v) }
     }
   #endif
@@ -326,8 +330,10 @@ final class Voice: NSObject {
   }
 
   private func receive(_ block: [Float], _ v: Int) {
-    guard v == epoch, phase == .listening else { return }
+    guard v == epoch, phase == .listening, !block.isEmpty else { return }
     input?.append(block)
+    if recordingLevels.count == 9 { recordingLevels.removeLast() }
+    recordingLevels.insert(input?.level ?? 0, at: 0)
   }
 
   // Reaching the recording limit releases the microphone, never the audio to the network.

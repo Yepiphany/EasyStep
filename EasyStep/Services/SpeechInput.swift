@@ -8,6 +8,7 @@ struct SpeechInput {
   private var voiced = 0.0
   private var quiet = 0.0
   private(set) var heardSpeech = false
+  private(set) var level: Float = 0
   private var firstSound: Int?
   private var lastSound = 0
   var startingToSpeak: Bool { voiced > 0 && quiet <= 0.2 }
@@ -20,8 +21,10 @@ struct SpeechInput {
   mutating func append(_ block: [Float]) {
     guard !block.isEmpty else { return }
     let duration = Double(block.count) / sampleRate
-    let level = vDSP.rootMeanSquare(block)
-    if level > 0.004 {
+    let rms = vDSP.rootMeanSquare(block)
+    // Map quiet rooms through close speech onto a 0...1 display scale.
+    level = min(1, max(0, (20 * log10(max(rms, 0.00001)) + 54) / 36))
+    if rms > 0.004 {
       if firstSound == nil { firstSound = samples.count }
       lastSound = samples.count + block.count
       voiced += duration
