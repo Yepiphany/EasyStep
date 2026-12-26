@@ -3,12 +3,17 @@ import Foundation
 /// Only the exercise state. No camera, accounts, payment credentials or payment provider.
 struct PaymentLesson {
   static let recipient = "海阔天空（**山）"
-  enum Kind: String { case scan = "扫码付款" }
+  enum Kind: String {
+    case scan = "扫码付款"
+    case code = "使用付款码付款"
+  }
   enum Step {
-    case inbox, menu, scanning, amount, confirm, processing, receipt, returned, complete
+    case inbox, menu, scanning, amount, confirm, warning, code, processing, receipt, returned,
+      complete
   }
   enum Event {
-    case plus, scan, detected, pay, confirm, processed, finish, settle, back
+    case plus, scan, detected, pay, confirm, wallet, acknowledge, present, processed, finish,
+      settle, back
   }
 
   let kind: Kind
@@ -44,6 +49,9 @@ struct PaymentLesson {
     switch (step, event) {
     case (.inbox, .plus): step = .menu
     case (.menu, .scan) where kind == .scan: step = .scanning
+    case (.menu, .wallet) where kind == .code: step = .warning
+    case (.warning, .acknowledge): step = .code
+    case (.code, .present): step = .processing
     case (.scanning, .detected): step = .amount
     case (.amount, .pay) where canPay: step = .confirm
     case (.confirm, .confirm): step = .processing
@@ -51,7 +59,7 @@ struct PaymentLesson {
     case (.receipt, .finish): step = .returned
     case (.returned, .settle): step = .complete
     case (.confirm, .back): step = .amount
-    case (.menu, .back), (.scanning, .back), (.amount, .back):
+    case (.menu, .back), (.scanning, .back), (.amount, .back), (.warning, .back), (.code, .back):
       amount = ""
       step = .inbox
     default: return false
@@ -69,7 +77,13 @@ extension TutorContext {
       target = "右上角圆圈加号"
     case .menu:
       screen = "微信加号菜单"
-      target = "右上角菜单第三项扫一扫"
+      target = payment.kind == .scan ? "右上角菜单第三项扫一扫" : "右上角菜单最下方收付款"
+    case .warning:
+      screen = "收付款，付款码安全提醒"
+      target = "阅读安全提醒，点中间绿色我知道了"
+    case .code:
+      screen = "收付款，已显示模拟条形码和付款码，优先使用零钱"
+      target = "当面向商家出示付款码，本练习点底部模拟商家扫码"
     case .scanning:
       screen = "自动识别模拟收款码"
     case .amount:

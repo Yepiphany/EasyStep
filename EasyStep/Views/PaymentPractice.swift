@@ -20,9 +20,6 @@ struct PaymentPractice: View {
           .font(.system(size: app.large ? 21 : 17))
           .foregroundStyle(Color(white: 0.1))
           .overlay { tutorSpace }
-          .accessibilityAction(.escape) {
-            if step != .inbox && step != .menu { app.payStep(.back) }
-          }
           .animation(reduced ? nil : .easeInOut(duration: 0.22), value: step)
       }
     }
@@ -47,9 +44,11 @@ struct PaymentPractice: View {
     case .inbox, .menu, .returned:
       WeChatPractice().allowsHitTesting(step != .returned)
     case .scanning:
-      SimulatedScanner()
-    case .amount, .confirm, .processing:
-      AmountPage()
+      SimulatedScanner().accessibilityAction(.escape) { app.payStep(.back) }
+    case .warning, .code, .amount, .confirm, .processing:
+      Group {
+        if app.payment.kind == .code { PaymentCodePage() } else { AmountPage() }
+      }.accessibilityAction(.escape) { app.payStep(.back) }
     case .receipt:
       receipt
     case .complete: EmptyView()
@@ -62,8 +61,10 @@ struct PaymentPractice: View {
       let h = g.size.height
       switch step {
       case .inbox, .menu: tutorArea(top: 269, bottom: 60)
-      case .amount: tutorArea(top: min(300, max(170, h - 440)), bottom: 257)
-      case .confirm: tutorArea(top: min(62, h * 0.08), bottom: min(442, h * 0.67))
+      case .warning: tutorArea(top: min(484, h - 198), bottom: 14)
+      case .code: tutorArea(top: min(328, h - 280), bottom: 82)
+      case .amount: tutorArea(top: min(305, h - 429), bottom: 240)
+      case .confirm: tutorArea(top: max(0, min(143, h - 650)), bottom: min(442, h * 0.67))
       case .receipt: tutorArea(top: h * 0.45, bottom: 128)
       default: EmptyView()
       }
@@ -81,11 +82,17 @@ struct PaymentPractice: View {
         .font(.system(size: app.large ? 23 : 19, weight: .medium)).foregroundStyle(Color.wePay)
         .frame(height: 50)
       Spacer().frame(height: 74)
-      Image("Payee").resizable().frame(width: 48, height: 48).clipShape(.circle)
-        .accessibilityHidden(true)
-      Text(verbatim: PaymentLesson.recipient).padding(.top, 15)
-      Text("¥ \(app.payment.formattedAmount)").font(.system(size: 46, weight: .medium))
-        .lineLimit(1).minimumScaleFactor(0.55).padding(.top, 26)
+      if app.payment.kind == .scan {
+        Image("Payee").resizable().frame(width: 48, height: 48).clipShape(.circle)
+          .accessibilityHidden(true)
+        Text(verbatim: PaymentLesson.recipient).padding(.top, 15)
+        Text("¥ \(app.payment.formattedAmount)").font(.system(size: 46, weight: .medium))
+          .lineLimit(1).minimumScaleFactor(0.55).padding(.top, 26)
+      } else {
+        Image(systemName: "storefront.fill").font(.system(size: 46))
+          .foregroundStyle(Color.wePay).accessibilityHidden(true)
+        Text("商家已扫码").padding(.top, 15)
+      }
       Spacer()
       Button {
         app.payStep(.finish)
@@ -181,12 +188,18 @@ private struct SimulatedScanner: View {
   @State private var found = false
   var body: some View {
     GeometryReader { g in
-      let edge = min(g.size.width * 0.47, g.size.height * 0.31)
+      let edge = min(g.size.width * 0.43, g.size.height * 0.28)
       ZStack {
-        LinearGradient(
-          colors: [Color(rgb: 0x776455), Color(rgb: 0x332F2A)], startPoint: .topLeading,
-          endPoint: .bottomTrailing
-        ).ignoresSafeArea()
+        Image("Checkout").resizable().scaledToFill()
+          .frame(
+            width: g.size.width,
+            height: g.size.height + g.safeAreaInsets.top + g.safeAreaInsets.bottom
+          )
+          .position(
+            x: g.size.width / 2,
+            y: (g.size.height + g.safeAreaInsets.bottom - g.safeAreaInsets.top) / 2
+          )
+          .accessibilityHidden(true)
         VStack(spacing: 15) {
           Label("收款码", systemImage: "yensign.circle.fill").fontWeight(.semibold)
           ZStack {
@@ -199,7 +212,12 @@ private struct SimulatedScanner: View {
           Text(verbatim: PaymentLesson.recipient)
         }
         .padding(22).background(Color(rgb: 0xFFD762), in: .rect(cornerRadius: 16))
-        .shadow(color: .black.opacity(0.32), radius: 16, y: 16)
+        .padding(7)
+        .background(Color(rgb: 0xFFEFBA), in: .rect(cornerRadius: 20))
+        .background {
+          RoundedRectangle(cornerRadius: 20).fill(Color(rgb: 0xB6894D)).offset(y: 5)
+        }
+        .compositingGroup().shadow(color: .black.opacity(0.32), radius: 16, y: 16)
         .rotationEffect(.degrees(-6)).offset(y: -38)
         if !found {
           LinearGradient(
@@ -220,7 +238,8 @@ private struct SimulatedScanner: View {
           }
           Spacer()
           Text(found ? "扫描完成，正在打开" : "扫一扫").fontWeight(.medium)
-            .padding(.bottom, 58)
+            .padding(.horizontal, 25).padding(.vertical, 11)
+            .background(.black.opacity(0.55), in: .capsule).padding(.bottom, 58)
         }.foregroundStyle(.white)
       }
     }

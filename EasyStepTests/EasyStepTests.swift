@@ -31,7 +31,7 @@ import XCTest
       "testCameraDenied": "denied", "testCameraRollback": "cameraLost",
       "testListeningPause": "voiceSample", "testListeningSurvives": "voiceManual",
       "testManualFinish": "voiceManual", "testVoiceTimeout": "voiceSample",
-      "testRecordingLimit": "voiceManual",
+      "testRecordingLimit": "voiceManual", "testPaymentCode": "voiceManual",
       "testWeChatTutorContinuity": "voiceSilence", "testOnlineVoice": "voiceSample",
       "testSpeechSilence": "voiceSilence", "testGuided": "voiceSilence",
       "testFreePractice": "voiceSilence", "testNoHelpMenu": "voiceSilence",
@@ -159,6 +159,91 @@ import XCTest
     XCTAssertEqual(control("tutor").label, openingLabel)
     tap("chatBack")
     XCTAssertTrue(control("scanPay").isHittable)
+  }
+
+  func testPaymentCode() async throws {
+    tap("paymentLessons")
+    XCTAssertEqual(control("codePay").label, "使用付款码付款")
+    XCTAssertGreaterThan(control("codePay").frame.minY, control("scanPay").frame.maxY)
+    picture("两项付款练习")
+    tap("codePay")
+    XCTAssertEqual(control("tutor").label, openingLabel)
+    tap("微信加号")
+    picture("收付款菜单")
+    tap("扫一扫")
+    XCTAssertTrue(control("收付款").isHittable)
+    tap("收付款")
+    try await wait()
+    let acknowledgement = control("acknowledgeCode")
+    XCTAssertTrue(acknowledgement.isHittable)
+    XCTAssertFalse(app.buttons["merchantScan"].exists)
+    XCTAssertFalse(app.staticTexts["模拟付款码"].exists)
+    picture("付款码安全提醒")
+    tap("tutor")
+    XCTAssertTrue(control("说完了").isHittable)
+    tap("取消")
+    tap("payBack")
+    tap("微信加号")
+    tap("收付款")
+    try await wait()
+    tap("acknowledgeCode")
+    try await wait()
+    XCTAssertTrue(app.staticTexts["模拟付款码"].exists)
+    XCTAssertTrue(app.staticTexts["零钱"].exists)
+    XCTAssertFalse(app.buttons["pay"].exists)
+    picture("出示付款码")
+    let wallet = app.scrollViews["walletScroll"]
+    wallet.swipeUp()
+    XCTAssertTrue(control("群收款").isHittable)
+    XCTAssertTrue(control("收付款页管理").isHittable)
+    picture("收付款下半页")
+    tap("二维码收款")
+    XCTAssertTrue(control("merchantScan").isHittable)
+    tap("merchantScan")
+    XCTAssertTrue(control("完成").isHittable)
+    XCTAssertTrue(app.staticTexts["商家已扫码"].exists)
+    tap("完成")
+    assertCompleted()
+    tap("再来一次")
+    tap("微信加号")
+    tap("收付款")
+    XCTAssertTrue(control("acknowledgeCode").exists)
+    XCTAssertFalse(app.buttons["merchantScan"].exists)
+  }
+
+  func testPaymentLargeText() async throws {
+    tap("设置")
+    let large = app.switches["放大文字"].firstMatch
+    large.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+    tap("关闭")
+    picture("大字学习首页")
+    tap("paymentLessons")
+    picture("大字付款列表")
+    tap("codePay")
+    tap("微信加号")
+    tap("收付款")
+    try await wait()
+    picture("大字安全提醒")
+    XCTAssertTrue(control("acknowledgeCode").isHittable)
+    tap("acknowledgeCode")
+    try await wait()
+    XCTAssertTrue(control("merchantScan").isHittable)
+    picture("大字出示付款码")
+    tap("payBack")
+    tap("chatBack")
+    tap("scanPay")
+    tap("微信加号")
+    tap("扫一扫")
+    tap("key-2")
+    picture("大字付款金额")
+    tap("pay")
+    try await wait()
+    picture("大字付款确认")
+    tap("confirmPay")
+    tap("完成")
+    assertCompleted()
+    tap("返回首页")
+    XCTAssertTrue(control("paymentLessons").isHittable)
   }
 
   func testPracticeEntrances() {

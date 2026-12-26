@@ -62,7 +62,13 @@ struct TutorOrb: View {
       x: min(width - radius - 9, max(radius + 9, p.x)),
       y: min(maxY - radius, max(minY + radius, p.y)))
   }
-  private var point: CGPoint { bounded(app.orbPosition ?? .init(x: radius + 22, y: minY + radius)) }
+  private var point: CGPoint {
+    // Keep the payment menu and the names of the wallet services readable.
+    let onRight = app.route == .payment && (app.payment.step == .code || app.payment.step == .warning
+      || app.payment.step == .amount || app.payment.step == .confirm)
+    let x = onRight ? width - radius - 19 : radius + 22
+    return bounded(app.orbPosition ?? .init(x: x, y: minY + radius))
+  }
   // Keep captions inside the space to the left of the picture-in-picture feed.
   private var caption: some View {
     let left: CGFloat = 14

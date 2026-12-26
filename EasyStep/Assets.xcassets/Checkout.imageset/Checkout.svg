@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="880" viewBox="0 0 400 880">
+  <!-- Counter, viewed from above -->
+  <rect width="400" height="880" fill="#C08A60"/>
+  <g transform="rotate(-8 200 440)">
+    <path d="M-100 15H500V119H-100ZM-100 231H500V337H-100ZM-100 450H500V556H-100ZM-100 672H500V778H-100Z" fill="#D19B6D"/>
+    <path d="M-100 120H500M-100 230H500M-100 338H500M-100 448H500M-100 558H500M-100 669H500M-100 780H500"
+          fill="none" stroke="#A4744D" stroke-width="4"/>
+    <g fill="#B37C52">
+      <rect x="62" y="152" width="125" height="5" rx="2"/>
+      <rect x="86" y="170" width="138" height="5" rx="2"/>
+      <rect x="-58" y="281" width="140" height="6" rx="3"/>
+      <rect x="287" y="526" width="129" height="5" rx="3"/>
+      <rect x="129" y="618" width="114" height="5" rx="3"/>
+      <rect x="196" y="638" width="147" height="5" rx="3"/>
+    </g>
+  </g>
+  <!-- A bowl of citrus at the corner -->
+  <circle cx="402" cy="95" r="123" fill="#976342"/>
+  <circle cx="393" cy="77" r="123" fill="#F5F0CF"/>
+  <circle cx="393" cy="77" r="109" fill="#B5D6C9"/>
+  <circle cx="341" cy="70" r="49" fill="#E58228"/>
+  <circle cx="345" cy="62" r="45" fill="#FFA42C"/>
+  <circle cx="378" cy="138" r="43" fill="#F19E3A"/>
+  <circle cx="381" cy="132" r="39" fill="#FFC440"/>
+  <circle cx="424" cy="54" r="53" fill="#E57932"/>
+  <path d="M336 48Q337 11 298 20Q305 51 336 48ZM370 123Q414 127 415 94Q382 88 370 123Z" fill="#27825D"/>
+  <path d="M311 74Q310 63 315 57M354 140Q351 134 353 127" stroke="#FFE48B" stroke-width="6" stroke-linecap="round" fill="none"/>
+  <!-- Striped apron and paper shopping bag -->
+  <path d="M0 684L400 595V880H0Z" fill="#84503B"/>
+  <path d="M0 695L400 606V880H0Z" fill="#37655C"/>
+  <path d="M26 689L55 880M78 678L107 880M130 666L160 880M184 655L217 880M238 643L275 880M292 631L330 880M346 619L392 880"
+        stroke-width="13" stroke="#468374" fill="none"/>
+  <g transform="rotate(-17 38 612)">
+    <path d="M-50 607H107V849H-50Z" fill="#A07041"/>
+    <path d="M-50 596H94V847H-50Z" fill="#ECC58B"/>
+    <path d="M-50 597H94V626H-50Z" fill="#FFDDA6"/>
+    <path d="M-12 636V574C-12 520 61 520 61 574V636" fill="none" stroke="#BF8B57" stroke-width="12" stroke-linecap="round"/>
+  </g>
+  <rect width="400" height="880" fill="#201D22" fill-opacity=".32"/>
+</svg>

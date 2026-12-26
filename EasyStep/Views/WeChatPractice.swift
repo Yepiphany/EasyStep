@@ -203,8 +203,8 @@ struct WeChatPractice: View {
       VStack(spacing: 0) {
         menuOption("bubble.left.fill", "发起群聊")
         menuOption("person.badge.plus.fill", "添加朋友")
-        menuOption("viewfinder", "扫一扫", .scan)
-        menuOption("checkmark.rectangle", "收付款")
+        menuOption("viewfinder", "扫一扫", app.payment.kind == .scan ? .scan : nil)
+        menuOption("checkmark.rectangle", "收付款", app.payment.kind == .code ? .wallet : nil)
       }
       .foregroundStyle(.white).frame(width: app.large ? 175 : 143)
       .background(Color(white: 0.285), in: .rect(cornerRadius: 5))

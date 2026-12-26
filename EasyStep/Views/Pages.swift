@@ -61,10 +61,13 @@ private struct CardPalette {
   let text: Color
   let accent: Color
   let background: Color
-  static let blue = Self(text: Color(rgb: 0x163F64), accent: Color(rgb: 0x246395), background: Color(rgb: 0xDDEFFE))
+  static let blue = Self(
+    text: Color(rgb: 0x163F64), accent: Color(rgb: 0x246395), background: Color(rgb: 0xDDEFFE))
   static let green = Self(text: .ink, accent: .pine, background: Color(rgb: 0xDCF1E6))
-  static let orange = Self(text: Color(rgb: 0x643718), accent: Color(rgb: 0x90451B), background: Color(rgb: 0xFFEDD2))
-  static let purple = Self(text: Color(rgb: 0x453266), accent: Color(rgb: 0x69499A), background: Color(rgb: 0xEFE8FC))
+  static let orange = Self(
+    text: Color(rgb: 0x643718), accent: Color(rgb: 0x90451B), background: Color(rgb: 0xFFEDD2))
+  static let purple = Self(
+    text: Color(rgb: 0x453266), accent: Color(rgb: 0x69499A), background: Color(rgb: 0xEFE8FC))
 }
 
 private struct PracticeCard: View {
@@ -114,22 +117,29 @@ private struct PracticeList<Content: View>: View {
       Page {
         HStack(spacing: 6) {
           if root {
-            Image("Brand").resizable().frame(width: 35, height: 35).clipShape(.rect(cornerRadius: 11))
-              .accessibilityHidden(true)
+            Image("Brand").resizable().frame(width: 35, height: 35).clipShape(
+              .rect(cornerRadius: 11)
+            )
+            .accessibilityHidden(true)
             Text("EasyStep").font(.system(size: 22, weight: .bold)).tracking(-0.7)
           } else {
-            Button { app.navigate(.home) } label: {
+            Button {
+              app.navigate(.home)
+            } label: {
               Label("首页", systemImage: "chevron.left").font(.headline).frame(minHeight: 48)
             }.foregroundStyle(Color.pine).accessibilityIdentifier("homeBack")
           }
           Spacer(minLength: 0)
-          Button { app.show(.settings) } label: {
+          Button {
+            app.show(.settings)
+          } label: {
             Label("设置", systemImage: "slider.horizontal.3").font(.headline)
               .frame(minWidth: 48, minHeight: 48).contentShape(Rectangle())
           }.foregroundStyle(Color.muted)
         }
         Text(title).font(.largeTitle.bold()).padding(.top, g.size.height > 720 ? 22 : 5)
-          .padding(.bottom, 6).accessibilityAddTraits(.isHeader).accessibilityIdentifier("homeTitle")
+          .padding(.bottom, 6).accessibilityAddTraits(.isHeader).accessibilityIdentifier(
+            "homeTitle")
         content(max(110, min(count == 4 ? 160 : 186, (g.size.height - 226) / CGFloat(count))))
       }
     }
@@ -156,7 +166,8 @@ struct VideoLessons: View {
     PracticeList(title: "学会视频通话", count: Topic.allCases.count) { height in
       ForEach(Topic.allCases, id: \.self) { topic in
         let style = style(for: topic)
-        PracticeCard(title: style.title, artwork: style.art, palette: style.palette, height: height) {
+        PracticeCard(title: style.title, artwork: style.art, palette: style.palette, height: height)
+        {
           app.choose(topic)
         }.accessibilityIdentifier(topic.rawValue)
       }
@@ -177,9 +188,17 @@ struct PaymentLessons: View {
   @Environment(Practice.self) private var app
   var body: some View {
     PracticeList(title: "学会付款", count: 2) { height in
-      PracticeCard(title: PaymentLesson.Kind.scan.rawValue, artwork: "ScanPay", palette: .green, height: height) {
+      PracticeCard(
+        title: PaymentLesson.Kind.scan.rawValue, artwork: "ScanPay", palette: .green, height: height
+      ) {
         app.startPayment(.scan)
       }.accessibilityIdentifier("scanPay")
+      PracticeCard(
+        title: PaymentLesson.Kind.code.rawValue, artwork: "ShowCode", palette: .orange,
+        height: height
+      ) {
+        app.startPayment(.code)
+      }.accessibilityIdentifier("codePay")
     }
   }
 }
@@ -206,7 +225,8 @@ struct ResultPage: View {
         } else {
           Image(systemName: "phone.down.fill").font(.largeTitle)
         }
-        Text(completed ? "已完成" : app.lesson.resultTitle).font(.title.bold()).accessibilityIdentifier("outcome")
+        Text(completed ? "已完成" : app.lesson.resultTitle).font(.title.bold())
+          .accessibilityIdentifier("outcome")
           .accessibilityActions {
             if app.voice.phase == .speaking {
               Button("停止朗读") { app.invalidate() }
