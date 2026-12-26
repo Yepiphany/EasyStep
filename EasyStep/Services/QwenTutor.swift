@@ -60,7 +60,7 @@ enum QwenTutor {
     defer { socket.cancel(with: .goingAway, reason: nil) }
 
     try await withTaskCancellationHandler {
-      try await client.withDeadline(seconds: input.automatic ? 14 : 22) {
+      try await client.withDeadline(seconds: input.mode.timeout) {
         try await client.respond(to: input, in: context, prompt: prompt, output: output)
       }
     } onCancel: {
@@ -144,22 +144,18 @@ private struct QwenSession {
                output: @escaping QwenTutor.Output) async throws {
     try await waitFor("session.created")
     let state = String(decoding: try JSONEncoder().encode(context), as: UTF8.self)
-    let mode = input.automatic ? "操作引导" : "回答用户的问题"
-    try await configure(prompt + "\n本轮任务：\(mode)。当前界面状态：\(state)")
-    let voice: Bool
+    try await configure(prompt + "\n本轮任务：\(input.mode.rawValue)。当前界面状态：\(state)")
     switch input {
+    case .introduction:
+      try await text("练习刚开始。请依次介绍自己、说明本关目标和向您提问的方法。若有固定目标，最后提示第一步。")
     case .guide:
-      voice = false
       try await text("根据当前页面给出本步引导。")
     case .redirect(let control):
-      voice = false
       try await text("刚才误点了“\(control)”，页面未变。请纠正这一步。")
     case .text(let question):
-      voice = false
       guard TutorInput.valid(question) else { throw QwenTurn.Invalid.question }
       try await text(question)
     case .voice(let recording):
-      voice = true
       guard !recording.isEmpty, recording.count <= 30 * 32_000, recording.count.isMultiple(of: 2)
       else { throw QwenTurn.Invalid.question }
       for offset in stride(from: 0, to: recording.count, by: 6400) {
@@ -169,7 +165,7 @@ private struct QwenSession {
       try await send(["type": "input_audio_buffer.commit"])
     }
     try await send(["type": "response.create"])
-    var turn = QwenTurn(voice: voice)
+    var turn = QwenTurn(input: input)
     while !turn.finished {
       let event = try await receive()
       for update in try turn.accept(event) {

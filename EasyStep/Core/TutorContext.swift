@@ -23,14 +23,31 @@ enum DialStep {
 }
 
 enum TutorInput {
-  case guide, redirect(String), text(String), voice(Data)
+  case introduction, guide, redirect(String), text(String), voice(Data)
 
-  var automatic: Bool {
-    switch self {
-    case .guide, .redirect: true
-    case .text, .voice: false
+  enum Mode: String {
+    case introduction = "练习开场"
+    case guidance = "操作引导"
+    case answer = "回答用户的问题"
+
+    var timeout: Int {
+      switch self {
+      case .introduction: 30
+      case .guidance: 14
+      case .answer: 22
+      }
     }
   }
+
+  var mode: Mode {
+    switch self {
+    case .introduction: .introduction
+    case .guide, .redirect: .guidance
+    case .text, .voice: .answer
+    }
+  }
+
+  var automatic: Bool { mode != .answer }
 
   static func valid(_ text: String) -> Bool {
     let s = text.precomposedStringWithCompatibilityMapping.replacingOccurrences(

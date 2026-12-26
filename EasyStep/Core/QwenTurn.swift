@@ -10,6 +10,7 @@ struct QwenTurn {
     case audio(Data)
   }
   private var waitingForInput: Bool
+  private let audioLimit: Int
   private var buffered = Data()
   private var audioBytes = 0
   private var audioDone = false
@@ -19,7 +20,11 @@ struct QwenTurn {
   var finished: Bool { completed && !waitingForInput }
   var caption: String { (spoken.isEmpty ? text : spoken).trimmingCharacters(in: .whitespacesAndNewlines) }
 
-  init(voice: Bool) { waitingForInput = voice }
+  init(input: TutorInput) {
+    if case .voice = input { waitingForInput = true } else { waitingForInput = false }
+    // The opening includes the goal and how to ask for help, so allow a longer spoken turn.
+    audioLimit = 48_000 * (input.mode == .introduction ? 30 : 20)
+  }
 
   mutating func accept(_ event: [String: Any]) throws -> [Update] {
     guard let type = event["type"] as? String else { throw Invalid.event }
@@ -47,7 +52,7 @@ struct QwenTurn {
       spoken = event["transcript"] as? String ?? spoken
     case "response.audio.delta", "response.output_audio.delta":
       guard !audioDone, let encoded = event["delta"] as? String,
-        let bytes = Data(base64Encoded: encoded), audioBytes + bytes.count <= 48_000 * 20
+        let bytes = Data(base64Encoded: encoded), audioBytes + bytes.count <= audioLimit
       else { throw Invalid.event }
       audioBytes += bytes.count
       buffered.append(bytes)

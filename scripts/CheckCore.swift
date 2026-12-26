@@ -103,7 +103,7 @@ import Foundation
     let chunk = Data(repeating: 1, count: 4800)
     let audio: [String: Any] = ["type": "response.audio.delta", "delta": chunk.base64EncodedString()]
     let fragment: [String: Any] = ["type": "response.audio_transcript.delta", "delta": "A"]
-    var voice = QwenTurn(voice: true)
+    var voice = QwenTurn(input: .voice(chunk))
     for event in [audio, fragment, ["type": "response.audio.done"], done] {
       let pending = try voice.accept(event)
       precondition(pending.isEmpty && !voice.finished)
@@ -114,7 +114,25 @@ import Foundation
     guard case .audio(let pcm) = released.last else { fatalError("Missing held audio") }
     precondition(pcm == chunk)
 
-    var guide = QwenTurn(voice: false)
+    precondition(TutorInput.introduction.automatic && TutorInput.introduction.mode == .introduction)
+    precondition(TutorInput.guide.mode == .guidance && TutorInput.redirect("搜索").mode == .guidance)
+    precondition(!TutorInput.text("下一步？").automatic && !TutorInput.voice(chunk).automatic)
+    var opening = QwenTurn(input: .introduction)
+    // Stream more than the regular 20-second limit in chunks below the socket message cap.
+    let section = Data(count: 48_000 * 7)
+    for _ in 0..<3 {
+      let streamed = try opening.accept([
+        "type": "response.audio.delta", "delta": section.base64EncodedString(),
+      ])
+      guard case .audio(let introPCM) = streamed.first else { fatalError("Missing opening audio") }
+      precondition(introPCM == section)
+    }
+    _ = try opening.accept(fragment)
+    _ = try opening.accept(["type": "response.audio.done"])
+    _ = try opening.accept(done)
+    precondition(opening.finished)
+
+    var guide = QwenTurn(input: .guide)
     let first = try guide.accept(fragment)
     let partial = try guide.accept(audio)
     precondition(first.count == 1 && partial.count == 1 && !guide.finished)
@@ -122,7 +140,7 @@ import Foundation
     _ = try guide.accept(["type": "response.audio.done"])
     _ = try guide.accept(done)
     precondition(guide.finished && guide.caption == "AB")
-    var text = QwenTurn(voice: false)
+    var text = QwenTurn(input: .text("下一步？"))
     _ = try text.accept(["type": "response.text.done", "text": "T"])
     _ = try text.accept(done)
     precondition(text.finished && text.caption == "T")
@@ -134,7 +152,7 @@ import Foundation
       ["type": "error"],
     ]
     for event in invalidEvents {
-      var invalid = QwenTurn(voice: false)
+      var invalid = QwenTurn(input: .guide)
       do {
         _ = try invalid.accept(event)
         preconditionFailure("Unexpected Qwen event accepted")
