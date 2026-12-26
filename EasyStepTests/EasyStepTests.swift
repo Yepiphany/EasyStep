@@ -59,12 +59,19 @@ import XCTest
       XCTAssertNotEqual(control(key).value as? String, "当前提示的按钮")
     }
   }
+  private func expandChatTools() {
+    tap("chatPlus")
+    XCTAssertTrue(control("chatVideo").wait(for: \.isHittable, toEqual: true, timeout: 3))
+  }
+  private func openCallMenu() {
+    tap("chatVideo")
+    // The last row enters the screen after the video button.
+    XCTAssertTrue(control("cancelCall").wait(for: \.isHittable, toEqual: true, timeout: 3))
+  }
   private func dialDaughter() {
     tap("daughter")
-    tap("chatPlus")
-    // Wait for the tools to finish sliding into place.
-    XCTAssertTrue(control("chatVideo").wait(for: \.isHittable, toEqual: true, timeout: 3))
-    tap("chatVideo")
+    expandChatTools()
+    openCallMenu()
     tap("confirmVideo")
   }
 
@@ -140,8 +147,18 @@ import XCTest
     checkStep("微信列表", "daughter", opening: true)
     tap("daughter")
     checkStep("女儿聊天", "chatPlus")
+    let plus = control("chatPlus")
+    let restingFrame = plus.frame
+    func checkCollapsedChat() {
+      XCTAssertTrue(plus.wait(for: \.frame, toEqual: restingFrame, timeout: 3))
+      XCTAssertTrue(plus.isHittable)
+      XCTAssertEqual(plus.label, "加号")
+      XCTAssertFalse(app.buttons["chatVideo"].exists)
+      XCTAssertFalse(app.buttons["confirmVideo"].exists)
+    }
     tap("chatPlus")
     checkStep("更多功能", "chatVideo")
+    XCTAssertLessThan(plus.frame.midY, restingFrame.midY)
     tap("chatTransfer")
     XCTAssertEqual(tutor.label, guidanceLabel)
     tap("chatVideo")
@@ -150,9 +167,14 @@ import XCTest
     tap("audioCall")
     XCTAssertEqual(tutor.label, guidanceLabel)
     tap("cancelCall")
-    XCTAssertTrue(control("chatVideo").isHittable)
+    checkCollapsedChat()
+    expandChatTools()
+    openCallMenu()
+    app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+    checkCollapsedChat()
+    expandChatTools()
     tap("chatPlus")
-    XCTAssertFalse(app.buttons["chatVideo"].exists)
+    checkCollapsedChat()
     tap("chatBack")
     XCTAssertTrue(control("daughter").isHittable)
     tap("chatBack")
@@ -188,10 +210,11 @@ import XCTest
     XCTAssertTrue(control("说完了").isHittable)
     tap("取消")
     XCTAssertFalse(caption.exists)
-    tap("chatPlus")
-    tap("chatVideo")
+    expandChatTools()
+    openCallMenu()
     tutor.tap()
     XCTAssertTrue(control("说完了").isHittable)
+    XCTAssertLessThan(control("说完了").frame.maxY, control("confirmVideo").frame.minY)
     tap("confirmVideo")
     assertQuietPractice()
     XCTAssertFalse(caption.exists)
@@ -622,10 +645,9 @@ import XCTest
     try app.performAccessibilityAudit(for: [.hitRegion, .textClipped])
     tap("T0")
     tap("daughter")
-    tap("chatPlus")
-    try await wait(0.4)
+    expandChatTools()
     picture("大字更多功能")
-    tap("chatVideo")
+    openCallMenu()
     assertCallOptionsVisible()
     picture("大字通话选择")
     tap("confirmVideo")

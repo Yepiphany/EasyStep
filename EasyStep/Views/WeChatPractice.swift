@@ -8,6 +8,8 @@ struct WeChatPractice: View {
 
   private var step: DialStep { app.dialStep }
   private var expanded: Bool { step == .tools }
+  private var confirming: Bool { step == .confirm }
+  private let navigationHeight: CGFloat = 46
   private let canvas = Color(rgb: 0xEDEDED)
   private let toolbar = Color(rgb: 0xF7F7F7)
   private let dimming = Color.black.opacity(0.5)
@@ -17,49 +19,72 @@ struct WeChatPractice: View {
   }
 
   var body: some View {
-    VStack(spacing: 0) {
+    ZStack {
       VStack(spacing: 0) {
         navigation
-        if step == .inbox {
-          inbox
-        } else {
-          conversation.anchorPreference(key: TutorArea.self, value: .bounds) { $0 }
-        }
+        if step == .inbox { inbox } else { chat }
       }
-      .accessibilityHidden(step == .confirm)
-      .overlay {
-        if step == .confirm {
-          dimming.ignoresSafeArea(edges: .top)
-            .onTapGesture { move(.tools) }
+      .background(canvas.ignoresSafeArea())
+      .allowsHitTesting(!confirming)
+      .accessibilityHidden(confirming)
+      ZStack {
+        if confirming {
+          dimming.ignoresSafeArea()
+            .onTapGesture { app.goTo(.chat) }
             .accessibilityHidden(true)
+            .transition(.opacity)
         }
       }
-      if step != .inbox {
-        if step == .confirm {
-          callOptions.transition(.move(edge: .bottom))
-        } else {
-          composer
-          if expanded { tools.transition(.move(edge: .bottom)) }
-        }
-      }
+      .animation(reduced ? nil : .easeInOut(duration: 0.28), value: confirming)
+      callMenu
     }
     .font(.system(size: app.large ? 21 : 17))
     .foregroundStyle(Color(rgb: 0x191919))
-    .background(canvas.ignoresSafeArea())
-    .accessibilityAction(.escape) {
-      if step == .confirm { move(.tools) } else { back() }
+    .accessibilityAction(.escape) { back() }
+  }
+
+  private var chat: some View {
+    VStack(spacing: 0) {
+      conversation.anchorPreference(key: TutorArea.self, value: .bounds) { confirming ? nil : $0 }
+      VStack(spacing: 0) {
+        composer.geometryGroup()
+        if expanded {
+          tools.geometryGroup()
+            .transition(.asymmetric(
+              insertion: .move(edge: .bottom).combined(with: .opacity), removal: .identity))
+        }
+      }
+      .background(toolbar, ignoresSafeAreaEdges: .bottom)
+    }
+    .animation(reduced ? nil : .easeInOut(duration: 0.31), value: expanded)
+  }
+
+  // The menu covers the chat as the tools retract. Keep the tutor above the menu.
+  private var callMenu: some View {
+    GeometryReader { geometry in
+      VStack(spacing: 0) {
+        Color.clear
+          .allowsHitTesting(false)
+          .anchorPreference(key: TutorArea.self, value: .bounds) { confirming ? $0 : nil }
+        if confirming {
+          callOptions(bottomInset: geometry.safeAreaInsets.bottom)
+            .transition(.move(edge: .bottom))
+        }
+      }
+      .padding(.top, navigationHeight)
+      .ignoresSafeArea(edges: .bottom)
+      .animation(
+        reduced ? nil : confirming ? .easeInOut(duration: 0.29) : .easeIn(duration: 0.15),
+        value: confirming)
     }
   }
 
-  private func move(_ step: DialStep) {
-    let animation: Animation? =
-      reduced || step == .inbox || self.step == .inbox
-      ? nil : .easeOut(duration: 0.2)
-    withAnimation(animation) { app.goTo(step) }
-  }
-
   private func back() {
-    if step == .inbox { app.navigate(.home) } else { move(.inbox) }
+    switch step {
+    case .inbox: app.navigate(.home)
+    case .confirm: app.goTo(.chat)
+    case .chat, .tools: app.goTo(.inbox)
+    }
   }
 
   private var navigation: some View {
@@ -70,7 +95,7 @@ struct WeChatPractice: View {
       HStack {
         Button(action: back) {
           Image(systemName: "chevron.left").font(.system(size: 19, weight: .regular))
-            .frame(width: 48, height: 46).contentShape(Rectangle())
+            .frame(width: 48, height: navigationHeight).contentShape(Rectangle())
         }
         .accessibilityLabel(step == .inbox ? "返回首页" : "返回微信列表")
         .accessibilityIdentifier("chatBack")
@@ -80,7 +105,7 @@ struct WeChatPractice: View {
         } label: {
           Image(systemName: step == .inbox ? "plus.circle" : "ellipsis")
             .font(.system(size: step == .inbox ? 20 : 19, weight: .regular))
-            .frame(width: 48, height: 46).contentShape(Rectangle())
+            .frame(width: 48, height: navigationHeight).contentShape(Rectangle())
         }
         .accessibilityLabel(step == .inbox ? "微信加号" : "聊天信息")
       }
@@ -106,7 +131,7 @@ struct WeChatPractice: View {
       }
       .background(canvas)
       Button {
-        move(.chat)
+        app.goTo(.chat)
       } label: {
         HStack(spacing: 12) {
           avatar(own: false, size: 46)
@@ -189,7 +214,7 @@ struct WeChatPractice: View {
     }
     .defaultScrollAnchor(.bottom)
     .contentShape(Rectangle())
-    .onTapGesture { if expanded { move(.chat) } }
+    .onTapGesture { if expanded { app.goTo(.chat) } }
     .accessibilityIdentifier("chatHistory")
   }
 
@@ -223,15 +248,17 @@ struct WeChatPractice: View {
       }
       .accessibilityLabel("切换语音输入")
       Button {
-        if expanded { move(.chat) } else { app.redirect(from: "聊天输入框") }
+        if expanded { app.goTo(.chat) } else { app.redirect(from: "聊天输入框") }
       } label: {
         ZStack(alignment: .trailing) {
           RoundedRectangle(cornerRadius: 8).fill(.white)
           if expanded {
             Image(systemName: "mic").foregroundStyle(.gray).padding(.trailing, 12)
+              .transition(.identity)
           } else {
             Text("可按住 转文字").font(.system(size: 14))
               .foregroundStyle(Color(rgb: 0xC6C6C6)).frame(maxWidth: .infinity)
+              .transition(.identity)
           }
         }
         .frame(height: 40).frame(minHeight: 44)
@@ -244,16 +271,17 @@ struct WeChatPractice: View {
       }
       .accessibilityLabel("表情")
       Button {
-        move(expanded ? .chat : .tools)
+        app.goTo(expanded ? .chat : .tools)
       } label: {
         chatIcon("More")
-          .overlay { if step == .chat { DialHighlight(radius: 22).frame(width: 41, height: 41) } }
+          .overlay {
+            DialHighlight(radius: 22).frame(width: 41, height: 41).opacity(step == .chat ? 1 : 0)
+          }
       }
       .accessibilityLabel(expanded ? "收起更多功能" : "加号")
       .accessibilityIdentifier("chatPlus")
     }
     .padding(.horizontal, 2).frame(height: 56)
-    .background(toolbar, ignoresSafeAreaEdges: .bottom)
     .overlay(alignment: .top) { Divider() }
   }
 
@@ -284,21 +312,20 @@ struct WeChatPractice: View {
       .accessibilityHidden(true)
     }
     .padding(.horizontal, 8).padding(.top, 7)
-    .background(toolbar, ignoresSafeAreaEdges: .bottom)
     .overlay(alignment: .top) { Divider() }
   }
 
   private func tool(_ icon: String, _ label: String) -> some View {
     let video = icon == "Video"
     return Button {
-      if video { move(.confirm) } else { app.redirect(from: label) }
+      if video { app.goTo(.confirm) } else { app.redirect(from: label) }
     } label: {
       VStack(spacing: 8) {
         Image("Chat" + icon).resizable().scaledToFit().frame(width: 32, height: 32)
           .foregroundStyle(Color(rgb: 0x4C4C4C))
           .frame(width: 64, height: 64).background(.white, in: .rect(cornerRadius: 16))
           .overlay {
-            if video && step == .tools { DialHighlight(radius: 18).padding(-3) }
+            if video { DialHighlight(radius: 18).padding(-3) }
           }
         Text(label).font(.system(size: app.large ? 16 : 12))
           .foregroundStyle(Color(rgb: 0x606060)).lineLimit(1).minimumScaleFactor(0.8)
@@ -309,7 +336,7 @@ struct WeChatPractice: View {
     .accessibilityIdentifier(video ? "chatVideo" : "chat" + icon)
   }
 
-  private var callOptions: some View {
+  private func callOptions(bottomInset: CGFloat) -> some View {
     let sheet = UnevenRoundedRectangle(topLeadingRadius: 14, topTrailingRadius: 14)
     let rowHeight: CGFloat = 53
     return VStack(spacing: 0) {
@@ -337,18 +364,16 @@ struct WeChatPractice: View {
       .accessibilityIdentifier("audioCall")
       toolbar.frame(height: 8)
       Button {
-        move(.tools)
+        app.goTo(.chat)
       } label: {
         Text("取消").frame(maxWidth: .infinity, minHeight: rowHeight).contentShape(Rectangle())
+          .padding(.bottom, bottomInset + 3)
       }
       .accessibilityIdentifier("cancelCall")
     }
-    .padding(.bottom, 3)
     .fixedSize(horizontal: false, vertical: true)
+    .background(.white)
     .clipShape(sheet)
-    // Keep the buttons above the home indicator and extend only the sheet's fill to the edge.
-    .background { sheet.fill(.white).ignoresSafeArea(edges: .bottom) }
-    .background(dimming, ignoresSafeAreaEdges: [])
   }
 }
 
