@@ -54,6 +54,7 @@ struct WeChatPractice: View {
               insertion: .move(edge: .bottom).combined(with: .opacity), removal: .identity))
         }
       }
+      .buttonStyle(ChatPressStyle.icon)
       .background(toolbar, ignoresSafeAreaEdges: .bottom)
     }
     .animation(reduced ? nil : .easeInOut(duration: 0.31), value: expanded)
@@ -371,9 +372,23 @@ struct WeChatPractice: View {
       }
       .accessibilityIdentifier("cancelCall")
     }
+    .buttonStyle(ChatPressStyle.option)
     .fixedSize(horizontal: false, vertical: true)
     .background(.white)
     .clipShape(sheet)
+  }
+}
+
+private enum ChatPressStyle: ButtonStyle {
+  case icon, option
+
+  func makeBody(configuration: Configuration) -> some View {
+    switch self {
+    case .icon:
+      configuration.label.opacity(configuration.isPressed ? 0.7 : 1)
+    case .option:
+      configuration.label.background(configuration.isPressed ? Color(rgb: 0xE5E5E5) : .white)
+    }
   }
 }
 
