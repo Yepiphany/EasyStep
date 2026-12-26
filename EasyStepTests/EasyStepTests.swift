@@ -206,6 +206,7 @@ import XCTest
     assertGuide(target: "hang")
     hangUpToChat()
     assertCompleted()
+    picture("挂断后完成")
     tap("再来一次")
     XCTAssertEqual(control("tutor").label, openingLabel)
     XCTAssertTrue(control("daughter").isHittable)
@@ -468,6 +469,7 @@ import XCTest
     let title = app.staticTexts["outcome"]
     XCTAssertTrue(title.waitForExistence(timeout: 4))
     XCTAssertEqual(title.label, "已完成")
+    XCTAssertFalse(app.staticTexts["speechCaption"].exists)
     let retry = control("再来一次")
     let home = control("返回首页")
     XCTAssertTrue(retry.isHittable && home.isHittable)
