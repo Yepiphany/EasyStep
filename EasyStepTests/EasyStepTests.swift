@@ -18,6 +18,7 @@ import XCTest
       "testCameraDenied": "denied", "testCameraRollback": "cameraLost",
       "testListeningPause": "voiceSample", "testListeningSurvives": "voiceManual",
       "testManualFinish": "voiceManual", "testVoiceTimeout": "voiceSample",
+      "testRecordingLimit": "voiceManual",
       "testWeChatTutorContinuity": "voiceSilence", "testOnlineVoice": "voiceSample",
       "testSpeechSilence": "voiceSilence", "testGuided": "voiceSilence",
       "testFreePractice": "voiceSilence", "testNoHelpMenu": "voiceSilence",
@@ -235,20 +236,33 @@ import XCTest
     tap("T1")
     assertGuide(target: "flip", opening: true)
   }
-  func testListeningPauseSendsAutomatically() {
+  func testListeningPauseWaitsForManualSend() async throws {
     tap("T3")
     dialDaughter()
     let tutor = control("tutor")
     tutor.tap()
-    XCTAssertTrue(app.staticTexts["说完自动发给小栗"].waitForExistence(timeout: 2))
+    XCTAssertTrue(control("说完了").isHittable)
     XCTAssertFalse(app.staticTexts["speechCaption"].exists)
-    picture("正在听")
-    XCTAssertTrue(tutor.wait(for: \.label, toEqual: "等待回答，轻点取消", timeout: 6))
+    try await wait(4)
+    XCTAssertEqual(tutor.label, "正在听，轻点取消")
+    tap("说完了")
+    XCTAssertTrue(tutor.wait(for: \.label, toEqual: "等待回答，轻点取消", timeout: 3))
     XCTAssertFalse(app.buttons["确认发送"].exists)
     XCTAssertFalse(app.buttons["试听录音"].exists)
-    picture("停顿后自动发送")
+    picture("点说完了后等待回答")
     tap("取消")
     assertQuietPractice()
+  }
+  func testRecordingLimitWaitsForManualSend() {
+    tap("T3")
+    let tutor = control("tutor")
+    tutor.tap()
+    XCTAssertTrue(app.staticTexts["录音已停止"].waitForExistence(timeout: 34))
+    XCTAssertEqual(tutor.label, "录音已停止，轻点取消")
+    XCTAssertTrue(control("取消").isHittable)
+    tap("说完了")
+    XCTAssertTrue(tutor.wait(for: \.label, toEqual: "等待回答，轻点取消", timeout: 3))
+    tap("取消")
   }
   func testListeningSurvivesReleaseAndCancels() async throws {
     tap("T3")
@@ -284,6 +298,7 @@ import XCTest
   func testVoiceTimeoutOffersTypedRetry() {
     tap("T3")
     tap("tutor")
+    tap("说完了")
     XCTAssertTrue(app.staticTexts["语音提问未成功，请重新说或输入文字。"].waitForExistence(timeout: 12))
     XCTAssertTrue(app.textFields["您的问题"].exists)
     XCTAssertTrue(control("发送").isHittable)
@@ -627,7 +642,7 @@ import XCTest
     // The first audio can arrive before the rest of the opening transcript.
     let introduction = XCTNSPredicateExpectation(
       predicate: NSPredicate(
-        format: "value CONTAINS '小栗' AND value CONTAINS '花' AND value CONTAINS '头像' AND value CONTAINS '绿'"),
+        format: "value CONTAINS '小栗' AND value CONTAINS '花' AND value CONTAINS '头像' AND value CONTAINS '绿' AND value CONTAINS '说完了'"),
       object: control("tutor"))
     let status = await XCTWaiter.fulfillment(of: [introduction], timeout: 30)
     XCTAssertEqual(status, .completed)
@@ -647,6 +662,8 @@ import XCTest
     try XCTSkipUnless(app.launchArguments.contains("-liveModel"), "仅联调时发送临时合成的测试问题")
     startRecovery()
     tap("tutor")
+    XCTAssertTrue(app.staticTexts["录音已停止"].waitForExistence(timeout: 12))
+    tap("说完了")
     await expectQwenSpeech()
     XCTAssertFalse(control("flip").isEnabled)
     XCTAssertEqual(control("video").label, "摄像头已关")

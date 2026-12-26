@@ -2,8 +2,9 @@ import AVFoundation
 import UIKit
 
 enum OrbPhase {
-  case idle, introducing, guiding, preparing, listening, encoding, waiting, speaking
-  var showsControls: Bool { self == .listening || self == .encoding || self == .waiting }
+  case idle, introducing, guiding, preparing, listening, recorded, encoding, waiting, speaking
+  var canSendRecording: Bool { self == .listening || self == .recorded }
+  var showsControls: Bool { canSendRecording || self == .encoding || self == .waiting }
 }
 
 @MainActor @Observable
@@ -91,6 +92,7 @@ final class Voice: NSObject {
       sampleVoice = nil
     #endif
     endCapture()
+    input = nil
     encodingTask?.cancel()
     encodingTask = nil
     caption = ""
@@ -100,7 +102,6 @@ final class Voice: NSObject {
   private func endCapture() {
     timeout?.cancel()
     timeout = nil
-    input = nil
     if installed {
       engine.stop()
       engine.inputNode.removeTap(onBus: 0)
@@ -264,9 +265,12 @@ final class Voice: NSObject {
           } ?? []
           Task { @MainActor in
             guard let self, self.epoch == v else { return }
+            if frames == 0 {
+              self.holdRecording()
+              return
+            }
             if self.phase == .preparing { self.beginCapture(sampleRate: rate, v) }
-            if frames == 0 { self.simulatePause(rate, v) }
-            else if samples.isEmpty { self.unavailable() }
+            if samples.isEmpty { self.unavailable() }
             else { self.receive(samples, v) }
           }
         }
@@ -274,17 +278,7 @@ final class Voice: NSObject {
       }
       beginCapture(sampleRate: 16_000, v)
       receive(Array(repeating: 0.1, count: 8000), v)
-      if fixture == .voiceSample { simulatePause(16_000, v) }
-    }
-
-    private func simulatePause(_ rate: Double, _ v: Int) {
-      Task {
-        for _ in 0..<31 {
-          try? await Task.sleep(for: .milliseconds(100))
-          guard v == epoch, phase == .listening else { return }
-          receive(Array(repeating: 0, count: Int(rate / 10)), v)
-        }
-      }
+      if fixture == .voiceSample { receive(Array(repeating: 0, count: 16_000 * 4), v) }
     }
   #endif
 
@@ -318,31 +312,42 @@ final class Voice: NSObject {
     timeout = Task {
       do {
         try await Task.sleep(for: .seconds(12))
-        guard epoch == v else { return }
-        if input?.heardSpeech == true || input?.startingToSpeak == true {
-          try await Task.sleep(for: .seconds(18))
+        guard epoch == v, phase == .listening else { return }
+        guard input?.heardSpeech == true || input?.startingToSpeak == true else {
+          stop()
+          onSilence?()
+          return
         }
+        try await Task.sleep(for: .seconds(18))
         guard epoch == v else { return }
-        finishListening()
+        holdRecording()
       } catch { return }
     }
   }
 
   private func receive(_ block: [Float], _ v: Int) {
     guard v == epoch, phase == .listening else { return }
-    if input?.append(block) == true { finishListening() }
+    input?.append(block)
   }
 
-  func finishListening() {
-    guard phase == .listening, let input else { return }
+  // Reaching the recording limit releases the microphone, never the audio to the network.
+  private func holdRecording() {
+    guard phase == .listening else { return }
+    phase = .recorded
+    endCapture()
+  }
+
+  func sendRecording() {
+    guard phase.canSendRecording, let input else { return }
     guard input.heardSpeech else {
       stop()
       onSilence?()
       return
     }
-    // Transition before doing asynchronous work so a tap, timeout and pause can only submit once.
+    // Leave the sendable state before encoding, so a second tap cannot submit twice.
     phase = .encoding
     endCapture()
+    self.input = nil
     let v = epoch
     encodingTask = Task {
       let audio = await Task.detached(priority: .userInitiated) { input.pcm16() }.value

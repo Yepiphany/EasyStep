@@ -1,7 +1,7 @@
 import AVFoundation
 import Accelerate
 
-/// Detect the end of the utterance and keep only this turn's samples in memory.
+/// Keep this turn's samples in memory until the user sends or cancels.
 struct SpeechInput {
   let sampleRate: Double
   private var samples = [Float]()
@@ -16,10 +16,9 @@ struct SpeechInput {
     self.sampleRate = sampleRate
   }
 
-  /// Return true when a sustained sound has been followed by a long pause.
   /// Ignore very short sounds, e.g. a finger lifting off the screen.
-  mutating func append(_ block: [Float]) -> Bool {
-    guard !block.isEmpty else { return false }
+  mutating func append(_ block: [Float]) {
+    guard !block.isEmpty else { return }
     let duration = Double(block.count) / sampleRate
     let level = vDSP.rootMeanSquare(block)
     if level > 0.004 {
@@ -33,7 +32,6 @@ struct SpeechInput {
       if quiet > 0.2 { voiced = 0 }
     }
     samples.append(contentsOf: block.prefix(max(0, Int(sampleRate * 30) - samples.count)))
-    return heardSpeech && quiet >= 3
   }
 
   private func buffer(_ clip: ArraySlice<Float>) -> AVAudioPCMBuffer? {

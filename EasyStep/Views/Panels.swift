@@ -68,8 +68,8 @@ struct PanelView: View {
         Divider()
         Text(TutorOrb.title).font(.headline)
         if QwenTutor.configured {
-          Text("\(TutorOrb.name)会根据练习状态在线提供语音引导。轻点头像，看到绿圈就可以说话。停顿约 3 秒或点“说完了”，录音和练习状态会自动通过网络发给\(TutorOrb.name)。")
-          Text("录音时再点头像可以取消。不会发送画面，请勿说出个人信息。")
+          Text("\(TutorOrb.name)会根据练习状态在线提供语音引导。轻点头像，看到绿圈就可以说话。只有点“说完了”，录音和练习状态才会通过网络发给\(TutorOrb.name)。")
+          Text("每次最多录 30 秒。点“取消”或再点头像可放弃录音。不会发送画面，请勿说出个人信息。")
             .foregroundStyle(Color.muted)
         } else {
           Text("\(TutorOrb.name)暂时无法提供语音引导和问答，您仍可继续练习。")

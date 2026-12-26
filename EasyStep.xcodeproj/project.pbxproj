@@ -43,7 +43,7 @@
     INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
     INFOPLIST_KEY_NSCameraUsageDescription = "用于切换本机前后摄像头，画面只在此设备显示，不保存或发送。";
     INFOPLIST_KEY_NSMotionUsageDescription = "在后置预览时测量手机晃动，仅在本机显示。";
-    INFOPLIST_KEY_NSMicrophoneUsageDescription = "点小栗的头像开始录音。说完后，录音和练习状态会自动通过网络发给小栗，用于回答您的问题。不会发送画面。";
+    INFOPLIST_KEY_NSMicrophoneUsageDescription = "点小栗的头像开始录音。只有点“说完了”，录音和练习状态才会通过网络发给小栗，用于回答您的问题。不会发送画面。";
 }; name = Debug; };
   AA0000000000000000000017 = {isa = XCBuildConfiguration; buildSettings = {
     PRODUCT_BUNDLE_IDENTIFIER = org.easystep.selfpractice;
@@ -61,7 +61,7 @@
     INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
     INFOPLIST_KEY_NSCameraUsageDescription = "用于切换本机前后摄像头，画面只在此设备显示，不保存或发送。";
     INFOPLIST_KEY_NSMotionUsageDescription = "在后置预览时测量手机晃动，仅在本机显示。";
-    INFOPLIST_KEY_NSMicrophoneUsageDescription = "点小栗的头像开始录音。说完后，录音和练习状态会自动通过网络发给小栗，用于回答您的问题。不会发送画面。";
+    INFOPLIST_KEY_NSMicrophoneUsageDescription = "点小栗的头像开始录音。只有点“说完了”，录音和练习状态才会通过网络发给小栗，用于回答您的问题。不会发送画面。";
 }; name = Release; };
  };
  rootObject = AA0000000000000000000001;

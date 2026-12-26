@@ -336,7 +336,7 @@ enum Panel {
     guard tutorActive, !busy, panel == nil else { return }
     switch voice.phase {
     case .idle, .speaking, .introducing, .guiding: listen()
-    case .preparing, .listening, .encoding, .waiting: invalidate()
+    case .preparing, .listening, .recorded, .encoding, .waiting: invalidate()
     }
   }
   private func offerTyping(_ message: String) {

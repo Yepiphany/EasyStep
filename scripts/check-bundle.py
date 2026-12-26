@@ -19,6 +19,7 @@ assert not list(root.glob("ggml-*.bin"))
 assert (root / "Assets.car").stat().st_size
 prompt = (root / "TutorPrompt.txt").read_text(encoding="utf-8")
 assert "你是小栗" in prompt
+assert "只有点“说完了”" in microphone and "只有点“说完了”" in prompt
 for term in ("千问", "通义", "阿里云", "qwen", "dashscope"):
     assert term not in (microphone + prompt).lower()
 assert not (root / "lines.json").exists()

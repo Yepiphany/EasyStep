@@ -39,7 +39,7 @@ struct TutorOrb: View {
     switch phase {
     case .listening: Color(rgb: 0x25E879)
     case .speaking: Color(rgb: 0x359DFF)
-    case .introducing, .guiding, .preparing, .encoding, .waiting: .white
+    case .introducing, .guiding, .preparing, .recorded, .encoding, .waiting: .white
     case .idle: .clear
     }
   }
@@ -49,6 +49,7 @@ struct TutorOrb: View {
     case .guiding: "正在生成引导，轻点语音提问"
     case .preparing: "准备提问，轻点取消"
     case .listening: "正在听，轻点取消"
+    case .recorded: "录音已停止，轻点取消"
     case .encoding: "正在准备语音，轻点取消"
     case .waiting: "等待回答，轻点取消"
     case .speaking: "\(Self.name)正在说话，轻点语音提问"
@@ -90,15 +91,13 @@ struct TutorOrb: View {
 
   private var controls: some View {
     HStack(spacing: 12) {
-      if app.voice.phase == .listening {
-        VStack(spacing: 2) {
-          Text("正在听")
-          Text("说完自动发给\(Self.name)").font(.system(size: app.large ? 15 : 14))
-        }
-        .lineLimit(1).minimumScaleFactor(0.8)
-        Button("说完了") { app.voice.finishListening() }
+      if phase.canSendRecording {
+        Text(phase == .listening ? "正在听" : "录音已停止")
+          .lineLimit(1).minimumScaleFactor(0.8)
+        Button("说完了") { app.voice.sendRecording() }
           .padding(.horizontal, 16).frame(minHeight: 48)
           .background(Color.pine, in: Capsule())
+          .accessibilityHint("发送这段录音给\(Self.name)")
       } else {
         ProgressView().tint(.white)
         Text(phase == .waiting ? "\(Self.name)正在回答" : "正在处理语音")
