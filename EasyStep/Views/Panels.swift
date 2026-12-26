@@ -68,11 +68,11 @@ struct PanelView: View {
         Divider()
         Text(TutorOrb.title).font(.headline)
         if QwenTutor.configured {
-          Text("千问会根据练习状态提供语音引导。轻点头像，看到绿圈就可以说话。停顿约 3 秒或点“说完了”，问题录音和练习状态会自动发给阿里云千问。")
+          Text("\(TutorOrb.name)会根据练习状态在线提供语音引导。轻点头像，看到绿圈就可以说话。停顿约 3 秒或点“说完了”，录音和练习状态会自动通过网络发给\(TutorOrb.name)。")
           Text("录音时再点头像可以取消。不会发送画面，请勿说出个人信息。")
             .foregroundStyle(Color.muted)
         } else {
-          Text("千问未配置或凭证已过期，在线引导和问答暂不可用。")
+          Text("\(TutorOrb.name)暂时无法提供语音引导和问答，您仍可继续练习。")
         }
         Text("拖动头像可以换位置。自由练习时，\(TutorOrb.name)只在您提问后回答。点右上角的小窗可以交换大小窗。")
       case .pause:
@@ -102,7 +102,7 @@ struct PanelView: View {
           .lineLimit(2...5).padding().background(Color.mist, in: .rect(cornerRadius: 15))
           .accessibilityLabel("您的问题")
         if QwenTutor.configured {
-          Text("在线提问会将问题和练习状态发给阿里云千问。").foregroundStyle(Color.muted)
+          Text("点“发送”后，问题和练习状态会通过网络发给\(TutorOrb.name)。").foregroundStyle(Color.muted)
         }
         Action("发送") { app.submit() }
         if QwenTutor.configured {

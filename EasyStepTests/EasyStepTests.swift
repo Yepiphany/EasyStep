@@ -223,7 +223,7 @@ import XCTest
     dialDaughter()
     let tutor = control("tutor")
     tutor.tap()
-    XCTAssertTrue(app.staticTexts["说完自动发给千问"].waitForExistence(timeout: 2))
+    XCTAssertTrue(app.staticTexts["说完自动发给小栗"].waitForExistence(timeout: 2))
     XCTAssertFalse(app.staticTexts["speechCaption"].exists)
     picture("正在听")
     XCTAssertTrue(tutor.wait(for: \.label, toEqual: "等待回答，轻点取消", timeout: 6))

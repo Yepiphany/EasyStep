@@ -59,6 +59,7 @@ enum Panel {
   }
   var active: Bool { route == .call && runningSince != nil }
   private var tutorActive: Bool { route == .weChat || active }
+  private static let answerUnavailable = "\(TutorOrb.name)暂时无法回答，请稍后再试。"
   var mayMeasure: Bool { lesson.live && lesson.on && lesson.rear }
   func notify(_ text: String) {
     noticeTask?.cancel()
@@ -340,7 +341,7 @@ enum Panel {
     invalidate()
     panel = nil
     guard QwenTutor.configured else {
-      notify("千问未配置或凭证已过期，暂时无法提问。")
+      notify(Self.answerUnavailable)
       return
     }
     voice.listen()
@@ -400,11 +401,10 @@ enum Panel {
           self.route == screen, self.panel == overlay else { return }
         self.work = nil
         self.voice.stop()
-        let missing = !QwenTutor.configured
         if input.automatic {
           self.lastReply = ""
           if self.notice.isEmpty && self.route != .result {
-            self.notify(missing ? "千问未配置或凭证已过期。" : "千问引导暂不可用，仍可继续练习。")
+            self.notify("\(TutorOrb.name)暂时无法提供引导，您仍可继续练习。")
           }
           return
         }
@@ -415,7 +415,7 @@ enum Panel {
         } else {
           self.warning = "语音提问未成功，请重新说或输入文字。"
         }
-        if missing { self.warning = "千问未配置或凭证已过期。" }
+        if !QwenTutor.configured { self.warning = Self.answerUnavailable }
       }
     }
   }

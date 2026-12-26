@@ -92,7 +92,7 @@ struct TutorOrb: View {
       if app.voice.phase == .listening {
         VStack(spacing: 2) {
           Text("正在听")
-          Text("说完自动发给千问").font(.system(size: app.large ? 15 : 14))
+          Text("说完自动发给\(Self.name)").font(.system(size: app.large ? 15 : 14))
         }
         .lineLimit(1).minimumScaleFactor(0.8)
         Button("说完了") { app.voice.finishListening() }
@@ -100,7 +100,7 @@ struct TutorOrb: View {
           .background(Color.pine, in: Capsule())
       } else {
         ProgressView().tint(.white)
-        Text(phase == .waiting ? "小栗正在回答" : "正在处理语音")
+        Text(phase == .waiting ? "\(Self.name)正在回答" : "正在处理语音")
       }
       Button("取消") { app.tapOrb() }.frame(minWidth: 50, minHeight: 48)
     }
