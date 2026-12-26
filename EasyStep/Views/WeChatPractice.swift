@@ -4,9 +4,10 @@ import SwiftUI
 struct WeChatPractice: View {
   @Environment(Practice.self) private var app
   @Environment(\.accessibilityReduceMotion) private var reduced
-  @State private var opened = Date()
+  @State private var showCallRecord = false
+  var callDuration: String? = nil
 
-  private var step: DialStep { app.dialStep }
+  private var step: DialStep { callDuration == nil ? app.dialStep : .chat }
   private var expanded: Bool { step == .tools }
   private var confirming: Bool { step == .confirm }
   private let navigationHeight: CGFloat = 46
@@ -40,12 +41,15 @@ struct WeChatPractice: View {
     }
     .font(.system(size: app.large ? 21 : 17))
     .foregroundStyle(Color(rgb: 0x191919))
-    .accessibilityAction(.escape) { back() }
+    .allowsHitTesting(callDuration == nil)
+    .accessibilityAction(.escape) { if callDuration == nil { back() } }
   }
 
   private var chat: some View {
     VStack(spacing: 0) {
-      conversation.anchorPreference(key: TutorArea.self, value: .bounds) { confirming ? nil : $0 }
+      conversation.anchorPreference(key: TutorArea.self, value: .bounds) {
+        confirming || callDuration != nil ? nil : $0
+      }
       VStack(spacing: 0) {
         composer.geometryGroup()
         if expanded {
@@ -184,7 +188,7 @@ struct WeChatPractice: View {
   }
 
   private func time(_ minutesAgo: Int) -> String {
-    let date = opened.addingTimeInterval(-60 * Double(minutesAgo))
+    let date = app.chatOpened.addingTimeInterval(-60 * Double(minutesAgo))
     let clock = Calendar.current
     return String(
       format: "%02d:%02d", clock.component(.hour, from: date), clock.component(.minute, from: date))
@@ -209,11 +213,21 @@ struct WeChatPractice: View {
         message("对呀，开了好几朵", own: true)
         stamp(0)
         message(latest)
+        if let callDuration, showCallRecord {
+          message("通话时长 " + callDuration, own: true, isCall: true)
+            .transition(.move(edge: .bottom))
+        }
       }
       .padding(.horizontal, 12).padding(.vertical, 16)
       .frame(maxWidth: .infinity).contentShape(Rectangle())
     }
     .defaultScrollAnchor(.bottom)
+    .onAppear {
+      guard callDuration != nil else { return }
+      withAnimation(reduced ? nil : .easeOut(duration: 0.24).delay(0.14)) {
+        showCallRecord = true
+      }
+    }
     .contentShape(Rectangle())
     .onTapGesture { if expanded { app.goTo(.chat) } }
     .accessibilityIdentifier("chatHistory")
@@ -224,18 +238,23 @@ struct WeChatPractice: View {
       .foregroundStyle(Color(rgb: 0x999999))
   }
 
-  private func message(_ line: String, own: Bool = false) -> some View {
+  private func message(_ line: String, own: Bool = false, isCall: Bool = false) -> some View {
     let fill = own ? Color(rgb: 0x95EC69) : Color.white
     return HStack(alignment: .top, spacing: 12) {
       if own { Spacer(minLength: 46) } else { avatar(own: false) }
-      Text(line).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
-        .padding(.horizontal, 12).padding(.vertical, 9).frame(minHeight: 41)
-        .background(fill, in: .rect(cornerRadius: 5))
-        .background(alignment: own ? .topTrailing : .topLeading) {
-          RoundedRectangle(cornerRadius: 1.3).fill(fill).frame(width: 10, height: 10)
-            .rotationEffect(.degrees(45)).offset(x: own ? 1 : -1, y: 15)
+      HStack(spacing: 9) {
+        Text(line).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
+        if isCall {
+          Image(systemName: "video").scaleEffect(x: -1, y: 1).accessibilityHidden(true)
         }
-        .accessibilityLabel((own ? "我，" : "女儿，") + line)
+      }
+      .padding(.horizontal, 12).padding(.vertical, 9).frame(minHeight: 41)
+      .background(fill, in: .rect(cornerRadius: 5))
+      .background(alignment: own ? .topTrailing : .topLeading) {
+        RoundedRectangle(cornerRadius: 1.3).fill(fill).frame(width: 10, height: 10)
+          .rotationEffect(.degrees(45)).offset(x: own ? 1 : -1, y: 15)
+      }
+      .accessibilityLabel((own ? "我，" : "女儿，") + line)
       if own { avatar(own: true) } else { Spacer(minLength: 46) }
     }
   }
@@ -276,7 +295,9 @@ struct WeChatPractice: View {
       } label: {
         chatIcon("More")
           .overlay {
-            DialHighlight(radius: 22).frame(width: 41, height: 41).opacity(step == .chat ? 1 : 0)
+            if callDuration == nil {
+              DialHighlight(radius: 22).frame(width: 41, height: 41).opacity(step == .chat ? 1 : 0)
+            }
           }
       }
       .accessibilityLabel(expanded ? "收起更多功能" : "加号")

@@ -80,9 +80,7 @@ struct CallPage: View {
       .accessibilityLabel("暂停通话").accessibilityIdentifier("pause")
       Spacer()
       TimelineView(.periodic(from: .now, by: 1)) { _ in
-        let now = ProcessInfo.processInfo.systemUptime
-        let seconds = Int(app.accumulated + max(0, now - (app.runningSince ?? now)))
-        Text(String(format: "%02d:%02d:%02d", seconds / 3600, (seconds / 60) % 60, seconds % 60))
+        Text(app.callDuration())
           .monospacedDigit().font(.system(size: app.large ? 22 : 17, weight: .semibold))
       }
       Spacer()
@@ -177,6 +175,7 @@ struct CallPage: View {
               .shadow(color: gold.opacity(0.85), radius: 5)
               .shadow(color: gold.opacity(0.45), radius: 10)
               .allowsHitTesting(false)
+              .transition(.identity)
           }
         }
         .overlay(alignment: .center) {

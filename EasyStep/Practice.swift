@@ -1,7 +1,7 @@
 import AVFoundation
 import SwiftUI
 
-enum Route { case home, weChat, call, result }
+enum Route { case home, weChat, call, callEnded, result }
 enum Panel {
   case settings, denied, pause, exit, fault
   var coversCamera: Bool { self == .pause || self == .exit || self == .fault || self == .denied }
@@ -14,6 +14,7 @@ enum Panel {
   private(set) var selectedTopic = Topic.flip
   private var needsIntroduction = false
   private(set) var dialStep = DialStep.inbox
+  private(set) var chatOpened = Date()
   var large: Bool { didSet { defaults.set(large, forKey: "large") } }
   let defaults: UserDefaults
   let voice = Voice()
@@ -29,8 +30,8 @@ enum Panel {
   var warning = ""
   var notice = ""
   var orbPosition: CGPoint?
-  var accumulated: TimeInterval = 0
-  var runningSince: TimeInterval?
+  private var accumulated: TimeInterval = 0
+  private var runningSince: TimeInterval?
   var ticket = 0
   private var work: Task<Void, Never>?
   private var noticeTask: Task<Void, Never>?
@@ -54,6 +55,13 @@ enum Panel {
     voice.onAudioError = { [weak self] in self?.notify("暂时不能播放语音，请稍后再试。") }
   }
   var active: Bool { route == .call && runningSince != nil }
+  func callDuration(compact: Bool = false) -> String {
+    let now = ProcessInfo.processInfo.systemUptime
+    let seconds = Int(accumulated + max(0, now - (runningSince ?? now)))
+    let time = String(format: "%02d:%02d", seconds / 60 % 60, seconds % 60)
+    if compact && seconds < 3600 { return time }
+    return String(format: "%02d:", seconds / 3600) + time
+  }
   private var tutorActive: Bool { route == .weChat || active }
   var mayMeasure: Bool { lesson.live && lesson.on && lesson.rear }
   func notify(_ text: String) {
@@ -92,6 +100,7 @@ enum Panel {
   }
   func choose(_ topic: Topic, live: Bool = false) {
     selectedTopic = topic
+    chatOpened = Date()
     needsIntroduction = true
     orbPosition = nil
     if topic.startsInCall {
@@ -210,12 +219,17 @@ enum Panel {
       ready()
     }
   }
-  func finish(showResult: Bool = false) {
+  func finish() {
     guard route == .call else { return }
     freeze()
     panel = nil
-    route = showResult ? .result : .home
-    if showResult && lesson.completed { guide() }
+    route = .home
+  }
+  func showResult() {
+    guard route == .callEnded || (route == .call && lesson.completed) else { return }
+    if route == .call { freeze() }
+    route = .result
+    if lesson.completed { guide() }
   }
   func capture(rear: Bool, action: Control?, rollback: Bool = false) {
     busy = true
@@ -282,14 +296,16 @@ enum Panel {
     lesson.apply(c)
     switch c {
     case .hang:
-      finish(showResult: true)
+      freeze()
+      notice = ""
+      route = .callEnded
       return
     case .mic: lastAction = lesson.muted ? "关闭麦克风" : "打开麦克风"
     case .camera: lastAction = lesson.on ? "打开摄像头" : "关闭摄像头"
     case .flip: lastAction = "切换镜头"
     }
     if lesson.completed {
-      finish(showResult: true)
+      showResult()
       return
     }
     guide()

@@ -78,6 +78,19 @@ import XCTest
     tap("confirmVideo")
   }
 
+  private func hangUpToChat() {
+    tap("hang")
+    let duration = app.staticTexts.matching(NSPredicate(format: "label CONTAINS '通话时长'")).firstMatch
+    XCTAssertTrue(duration.exists || duration.waitForExistence(timeout: 1))
+    XCTAssertNotNil(duration.label.range(of: #"通话时长 (\d+:)?\d{2}:\d{2}"#, options: .regularExpression))
+    XCTAssertTrue(app.scrollViews["chatHistory"].exists)
+    XCTAssertFalse(app.staticTexts["outcome"].exists)
+    XCTAssertFalse(app.buttons["tutor"].exists)
+    XCTAssertFalse(app.buttons["confirmVideo"].exists)
+    XCTAssertTrue(app.staticTexts["outcome"].waitForExistence(timeout: 4))
+    XCTAssertFalse(duration.exists)
+  }
+
   private func assertCallOptionsVisible() {
     let screen = app.windows.firstMatch.frame
     let video = control("confirmVideo")
@@ -122,7 +135,8 @@ import XCTest
       XCTAssertFalse(app.buttons["finishDial"].exists)
       camera.tap()
       XCTAssertEqual(camera.label, key == "T1" ? "摄像头已关" : "摄像头已开")
-      tap("hang")
+      hangUpToChat()
+      XCTAssertEqual(app.staticTexts["outcome"].label, "通话已结束")
       tap("返回首页")
     }
     tap("T3")
@@ -190,13 +204,16 @@ import XCTest
     picture("已接通")
     tap("mic")
     assertGuide(target: "hang")
-    tap("hang")
+    hangUpToChat()
     assertCompleted()
     tap("再来一次")
     XCTAssertEqual(control("tutor").label, openingLabel)
     XCTAssertTrue(control("daughter").isHittable)
     dialDaughter()
-    tap("hang")
+    tap("pause")
+    tap("继续通话")
+    assertGuide(target: "hang")
+    hangUpToChat()
     assertCompleted()
   }
 
@@ -282,7 +299,8 @@ import XCTest
     XCTAssertEqual(control("tutor").label, openingLabel)
     dialDaughter()
     assertQuietPractice()
-    tap("hang")
+    hangUpToChat()
+    XCTAssertEqual(app.staticTexts["outcome"].label, "通话已结束")
     tap("再来一次")
     XCTAssertEqual(control("tutor").label, openingLabel)
     dialDaughter()
@@ -604,7 +622,7 @@ import XCTest
     XCTAssertTrue(app.staticTexts["相机不可用"].waitForExistence(timeout: 3))
     tap("改用样例")
     XCTAssertFalse(control("flip").isEnabled)
-    tap("hang")
+    hangUpToChat()
     XCTAssertEqual(app.staticTexts["outcome"].label, "通话已结束")
   }
   func testCameraRollback() async throws {
@@ -674,7 +692,7 @@ import XCTest
     assertCallOptionsVisible()
     picture("大字通话选择")
     tap("confirmVideo")
-    tap("hang")
+    hangUpToChat()
     tap("返回首页")
     tap("T1")
     assertGuide(target: "flip", opening: true)

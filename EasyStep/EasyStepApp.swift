@@ -18,6 +18,9 @@ import SwiftUI
 struct Root: View {
   let app: Practice
   @Environment(\.dynamicTypeSize) private var systemSize
+  @Environment(\.scenePhase) private var scene
+  @Environment(\.accessibilityReduceMotion) private var reduced
+  private var slideDuration: Double { reduced ? 0 : 0.34 }
   var body: some View {
     ZStack {
       Color.paper.ignoresSafeArea()
@@ -26,9 +29,31 @@ struct Root: View {
         case .home: Home()
         case .weChat: WeChatPractice()
         case .result: ResultPage()
-        case .call: CallPage()
+        case .call: EmptyView()
+        case .callEnded:
+          WeChatPractice(callDuration: app.callDuration(compact: true))
+            .transition(.asymmetric(insertion: .identity, removal: .opacity))
+            .zIndex(1)
+            .task(id: scene) {
+              guard scene == .active else { return }
+              // Let the call slide away, then leave the duration visible for 1.5 seconds.
+              try? await Task.sleep(for: .seconds(slideDuration + 1.5))
+              guard !Task.isCancelled else { return }
+              app.showResult()
+            }
         }
+        // The dismissal distance includes the status bar and home indicator.
+        ZStack {
+          if app.route == .call {
+            CallPage().geometryGroup().transition(.move(edge: .top))
+          }
+        }
+        .ignoresSafeArea()
+        .zIndex(2)
       }
+      .animation(
+        reduced ? nil : .easeInOut(duration: app.route == .callEnded ? slideDuration : 0.2),
+        value: app.route == .callEnded)
       .overlayPreferenceValue(TutorArea.self) { area in
         if let area {
           GeometryReader { geometry in
