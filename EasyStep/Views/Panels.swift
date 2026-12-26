@@ -74,7 +74,7 @@ struct PanelView: View {
         } else {
           Text("\(TutorOrb.name)暂时无法提供语音引导和问答，您仍可继续练习。")
         }
-        Text("拖动头像可以换位置。自由练习时，\(TutorOrb.name)只在您提问后回答。点右上角的小窗可以交换大小窗。")
+        Text("拖动头像可以换位置。自由练习开始时，\(TutorOrb.name)会做简短介绍，之后只在您提问时回答。点右上角的小窗可以交换大小窗。")
       case .pause:
         Text(app.lesson.topic.name).font(.headline)
         Text(app.lesson.source).foregroundStyle(Color.muted)

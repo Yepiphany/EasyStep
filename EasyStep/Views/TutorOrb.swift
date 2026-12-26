@@ -39,12 +39,13 @@ struct TutorOrb: View {
     switch phase {
     case .listening: Color(rgb: 0x25E879)
     case .speaking: Color(rgb: 0x359DFF)
-    case .guiding, .preparing, .encoding, .waiting: .white
+    case .introducing, .guiding, .preparing, .encoding, .waiting: .white
     case .idle: .clear
     }
   }
   private var label: String {
     switch phase {
+    case .introducing: "\(Self.name)正在准备练习介绍，轻点语音提问"
     case .guiding: "正在生成引导，轻点语音提问"
     case .preparing: "准备提问，轻点取消"
     case .listening: "正在听，轻点取消"

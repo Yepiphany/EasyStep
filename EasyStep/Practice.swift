@@ -12,6 +12,7 @@ enum Panel {
   var panel: Panel?
   var lesson = Lesson()
   private(set) var selectedTopic = Topic.flip
+  private var needsIntroduction = false
   private(set) var dialStep = DialStep.inbox
   var large: Bool { didSet { defaults.set(large, forKey: "large") } }
   let defaults: UserDefaults
@@ -98,6 +99,7 @@ enum Panel {
   }
   func choose(_ topic: Topic, live: Bool = false) {
     selectedTopic = topic
+    needsIntroduction = true
     orbPosition = nil
     if topic.startsInCall {
       begin(live: live)
@@ -311,10 +313,16 @@ enum Panel {
 
   private func guide(justConnected: Bool = false) {
     invalidate()
+    if active { highlight = lesson.target }
+    // Only a new practice requests an opening, even if we return to the first screen.
+    if needsIntroduction {
+      needsIntroduction = false
+      request(.introduction)
+      return
+    }
     guard selectedTopic != .free else { return }
     // Celebrate the connection once, even if the user stays to try other controls.
     if selectedTopic == .dial && route != .weChat && !justConnected { return }
-    if active { highlight = lesson.target }
     request(.guide)
   }
 
@@ -327,7 +335,7 @@ enum Panel {
   func tapOrb() {
     guard tutorActive, !busy, panel == nil else { return }
     switch voice.phase {
-    case .idle, .speaking, .guiding: listen()
+    case .idle, .speaking, .introducing, .guiding: listen()
     case .preparing, .listening, .encoding, .waiting: invalidate()
     }
   }
@@ -374,7 +382,11 @@ enum Panel {
     let snapshot = context
     let screen = route
     let overlay = panel
-    voice.phase = input.automatic ? .guiding : .waiting
+    switch input.mode {
+    case .introduction: voice.phase = .introducing
+    case .guidance: voice.phase = .guiding
+    case .answer: voice.phase = .waiting
+    }
     work = Task { [weak self] in
       do {
         // Skip intermediate screens when the user is already moving to the next step.

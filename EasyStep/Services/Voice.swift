@@ -2,7 +2,7 @@ import AVFoundation
 import UIKit
 
 enum OrbPhase {
-  case idle, guiding, preparing, listening, encoding, waiting, speaking
+  case idle, introducing, guiding, preparing, listening, encoding, waiting, speaking
   var showsControls: Bool { self == .listening || self == .encoding || self == .waiting }
 }
 

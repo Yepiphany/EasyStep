@@ -2,6 +2,8 @@ import XCTest
 
 @MainActor final class EasyStepTests: XCTestCase {
   let app = XCUIApplication()
+  private let openingLabel = "小栗正在准备练习介绍，轻点语音提问"
+  private let guidanceLabel = "正在生成引导，轻点语音提问"
   override func setUp() {
     super.setUp()
     continueAfterFailure = false
@@ -65,10 +67,15 @@ import XCTest
       bottom = button.frame.maxY
     }
     tap("T0")
+    XCTAssertEqual(control("tutor").label, openingLabel)
     XCTAssertTrue(control("daughter").isHittable)
+    tap("daughter")
+    tap("chatBack")
+    XCTAssertEqual(control("tutor").label, guidanceLabel)
     tap("chatBack")
     for key in ["T1", "T2"] {
       tap(key)
+      XCTAssertEqual(control("tutor").label, openingLabel)
       let camera = control("video")
       XCTAssertTrue(camera.wait(for: \.isHittable, toEqual: true, timeout: 5))
       XCTAssertEqual(camera.label, key == "T1" ? "摄像头已开" : "摄像头已关")
@@ -81,8 +88,12 @@ import XCTest
       tap("返回首页")
     }
     tap("T3")
+    XCTAssertEqual(control("tutor").label, openingLabel)
     XCTAssertTrue(control("daughter").isHittable)
     XCTAssertFalse(app.buttons["video"].exists)
+    tap("daughter")
+    tap("chatBack")
+    XCTAssertEqual(control("tutor").label, "语音助手小栗，轻点语音提问，拖动换位置")
   }
 
   func testWeChatDialing() {
@@ -91,24 +102,24 @@ import XCTest
     XCTAssertEqual(control("daughter").label, "女儿")
     XCTAssertFalse(app.buttons["用样例画面"].exists)
     let tutor = control("tutor")
-    func checkStep(_ name: String, _ target: String) {
-      XCTAssertTrue(tutor.wait(for: \.label, toEqual: "正在生成引导，轻点语音提问", timeout: 3))
+    func checkStep(_ name: String, _ target: String, opening: Bool = false) {
+      XCTAssertTrue(tutor.wait(for: \.label, toEqual: opening ? openingLabel : guidanceLabel, timeout: 3))
       XCTAssertTrue(tutor.isHittable)
       XCTAssertTrue(control(target).isHittable)
       XCTAssertFalse(app.staticTexts["speechCaption"].exists)
       picture(name)
     }
-    checkStep("微信列表", "daughter")
+    checkStep("微信列表", "daughter", opening: true)
     tap("daughter")
     checkStep("女儿聊天", "chatPlus")
     tap("chatPlus")
     checkStep("更多功能", "chatVideo")
     tap("chatTransfer")
-    XCTAssertEqual(tutor.label, "正在生成引导，轻点语音提问")
+    XCTAssertEqual(tutor.label, guidanceLabel)
     tap("chatVideo")
     checkStep("通话选择", "confirmVideo")
     tap("audioCall")
-    XCTAssertEqual(tutor.label, "正在生成引导，轻点语音提问")
+    XCTAssertEqual(tutor.label, guidanceLabel)
     tap("cancelCall")
     XCTAssertTrue(control("chatVideo").isHittable)
     tap("chatPlus")
@@ -126,6 +137,7 @@ import XCTest
     tap("finishDial")
     assertCompleted()
     tap("再来一次")
+    XCTAssertEqual(control("tutor").label, openingLabel)
     XCTAssertTrue(control("daughter").isHittable)
     dialDaughter()
     tap("hang")
@@ -180,8 +192,11 @@ import XCTest
     }
     picture("四项练习")
     free.tap()
-    XCTAssertEqual(control("tutor").label, "语音助手小栗，轻点语音提问，拖动换位置")
+    XCTAssertEqual(control("tutor").label, openingLabel)
     XCTAssertFalse(app.staticTexts["speechCaption"].exists)
+    tap("tutor")
+    XCTAssertTrue(control("说完了").isHittable)
+    tap("取消")
     dialDaughter()
     assertQuietPractice()
     XCTAssertTrue(control("inset").label.contains("样例画面，前置"))
@@ -207,16 +222,18 @@ import XCTest
     assertQuietPractice()
     tap("pause")
     tap("重新开始")
+    XCTAssertEqual(control("tutor").label, openingLabel)
     dialDaughter()
     assertQuietPractice()
     tap("hang")
     tap("再来一次")
+    XCTAssertEqual(control("tutor").label, openingLabel)
     dialDaughter()
     assertQuietPractice()
     tap("hang")
     tap("返回首页")
     tap("T1")
-    assertGuide(target: "flip")
+    assertGuide(target: "flip", opening: true)
   }
   func testListeningPauseSendsAutomatically() {
     tap("T3")
@@ -331,7 +348,7 @@ import XCTest
     _ = control("T1")
     picture("首页")
     tap("T1")
-    assertGuide(target: "flip")
+    assertGuide(target: "flip", opening: true)
     XCTAssertFalse(app.staticTexts["speechCaption"].exists)
     picture("进入切换练习")
     tap("inset")
@@ -363,9 +380,9 @@ import XCTest
     tap("返回首页")
     XCTAssertTrue(control("T1").isHittable)
   }
-  private func assertGuide(target: String?) {
+  private func assertGuide(target: String?, opening: Bool = false) {
     XCTAssertTrue(control("tutor").wait(
-      for: \.label, toEqual: "正在生成引导，轻点语音提问", timeout: 4))
+      for: \.label, toEqual: opening ? openingLabel : guidanceLabel, timeout: 4))
     for key in ["video", "flip", "mic"] {
       XCTAssertEqual(control(key).value as? String == "当前提示的按钮", key == target, key)
     }
@@ -384,16 +401,16 @@ import XCTest
     tap("关闭")
     tap("T1")
     XCTAssertFalse(app.switches["lessonReading"].exists)
-    assertGuide(target: "flip")
+    assertGuide(target: "flip", opening: true)
     XCTAssertTrue(control("tutor").wait(for: \.label, toEqual: "语音助手小栗，轻点语音提问，拖动换位置", timeout: 7))
     XCTAssertFalse(app.staticTexts["speechCaption"].firstMatch.exists)
     tap("pause")
     tap("重新开始")
-    assertGuide(target: "flip")
+    assertGuide(target: "flip", opening: true)
   }
   func testAutomaticRecoveryGuide() {
     tap("T2")
-    assertGuide(target: "video")
+    assertGuide(target: "video", opening: true)
     picture("进入恢复练习")
     tap("video")
     assertGuide(target: "flip")
@@ -560,7 +577,7 @@ import XCTest
     tap("finishDial")
     tap("返回首页")
     tap("T1")
-    assertGuide(target: "flip")
+    assertGuide(target: "flip", opening: true)
     for key in ["mic", "speaker", "video", "hang", "effect", "flip", "tutor", "pause"] {
       let b = control(key)
       XCTAssertTrue(b.isHittable, key)
@@ -607,6 +624,13 @@ import XCTest
     try XCTSkipUnless(app.launchArguments.contains("-liveModel"), "需显式启用小栗联调")
     startRecovery()
     await expectQwenSpeech()
+    // The first audio can arrive before the rest of the opening transcript.
+    let introduction = XCTNSPredicateExpectation(
+      predicate: NSPredicate(
+        format: "value CONTAINS '小栗' AND value CONTAINS '花' AND value CONTAINS '头像' AND value CONTAINS '绿'"),
+      object: control("tutor"))
+    let status = await XCTWaiter.fulfillment(of: [introduction], timeout: 30)
+    XCTAssertEqual(status, .completed)
     submitExample()
     await expectQwenSpeech()
     XCTAssertFalse(control("flip").isEnabled)
