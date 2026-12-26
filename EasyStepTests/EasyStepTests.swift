@@ -597,10 +597,14 @@ import XCTest
     XCTAssertTrue(caption.exists)
     XCTAssertFalse(caption.label.isEmpty)
     XCTAssertFalse(caption.label.hasPrefix("{"))
+    let reply = caption.label.lowercased()
+    for term in ["千问", "通义", "阿里云", "qwen", "dashscope"] {
+      XCTAssertFalse(reply.contains(term))
+    }
   }
 
   func testOnline() async throws {
-    try XCTSkipUnless(app.launchArguments.contains("-liveModel"), "需显式启用千问联调")
+    try XCTSkipUnless(app.launchArguments.contains("-liveModel"), "需显式启用小栗联调")
     startRecovery()
     await expectQwenSpeech()
     submitExample()
@@ -622,6 +626,6 @@ import XCTest
     await expectQwenSpeech()
     XCTAssertFalse(control("flip").isEnabled)
     XCTAssertEqual(control("video").label, "摄像头已关")
-    picture("千问音频回答")
+    picture("小栗音频回答")
   }
 }

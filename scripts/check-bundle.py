@@ -11,11 +11,16 @@ meta = plistlib.loads((root / "Info.plist").read_bytes())
 assert meta["CFBundleIdentifier"] == "org.easystep.selfpractice"
 for purpose in ("Camera", "Microphone", "Motion"):
     assert meta["NS" + purpose + "UsageDescription"]
+microphone = meta["NSMicrophoneUsageDescription"]
+assert "发给小栗" in microphone and "网络" in microphone
 assert "NSSpeechRecognitionUsageDescription" not in meta
 assert not (root / "Frameworks" / "whisper.framework").exists()
 assert not list(root.glob("ggml-*.bin"))
 assert (root / "Assets.car").stat().st_size
-assert (root / "TutorPrompt.txt").stat().st_size
+prompt = (root / "TutorPrompt.txt").read_text(encoding="utf-8")
+assert "你是小栗" in prompt
+for term in ("千问", "通义", "阿里云", "qwen", "dashscope"):
+    assert term not in (microphone + prompt).lower()
 assert not (root / "lines.json").exists()
 assert not (root / "IntentPrompt.txt").exists()
 assert not list(root.rglob("*.m4a"))
