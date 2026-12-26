@@ -10,17 +10,10 @@ private final class NoRedirects: NSObject, URLSessionTaskDelegate {
   }
 }
 
-enum Classifier {
+enum QwenTutor {
   static let model = "qwen-audio-3.1-realtime-flash"
-  enum Failure: Error {
-    case configuration, timeout, status(Int), transport(Int), invalidReply, transcription
-  }
-  struct Answer {
-    let intent: Intent
-    let transcript: String
-    var audio: Data?
-  }
-  typealias Response = Result<Answer, Failure>
+  enum Failure: Error { case configuration, timeout, invalidReply }
+  typealias Output = @MainActor @Sendable (QwenTurn.Update) -> Void
   private static let network: URLSession = {
     let c = URLSessionConfiguration.ephemeral
     c.urlCache = nil
@@ -42,22 +35,21 @@ enum Classifier {
     return QwenConfiguration.credential != nil
   }
 
-  /// One push-to-talk session per question. Never share history across lessons.
-  static func classify(
-    _ question: Question, recording: Data? = nil,
-    spokenLine: @escaping @Sendable (Intent) -> String
-  ) async -> Response {
+  /// Each new screen or question gets a fresh session and one audio response.
+  static func respond(to input: TutorInput, in context: TutorContext,
+                      output: @escaping Output) async throws {
     #if DEBUG
       if simulated {
-        try? await Task.sleep(for: .seconds(5))
-        return .failure(.timeout)
+        try await Task.sleep(for: .seconds(5))
+        throw Failure.timeout
       }
     #endif
     guard let key = QwenConfiguration.credential,
-      let url = Bundle.main.url(forResource: "IntentPrompt", withExtension: "txt"),
+      let url = Bundle.main.url(forResource: "TutorPrompt", withExtension: "txt"),
       let prompt = try? String(contentsOf: url, encoding: .utf8)
-    else { return .failure(.configuration) }
+    else { throw Failure.configuration }
 
+    try Task.checkCancellation()
     var request = URLRequest(
       url: URL(string: "wss://dashscope.aliyuncs.com/api-ws/v1/realtime?model=\(model)")!)
     request.setValue("Bearer " + key, forHTTPHeaderField: "Authorization")
@@ -67,24 +59,9 @@ enum Classifier {
     socket.resume()
     defer { socket.cancel(with: .goingAway, reason: nil) }
 
-    return await withTaskCancellationHandler {
-      do {
-        var answer = try await client.withDeadline(seconds: recording == nil ? 5 : 12) {
-          try await client.classify(question, recording: recording, prompt: prompt)
-        }
-        let line = spokenLine(answer.intent)
-        // A slow or mismatched readback must not discard a valid local teaching hint.
-        answer.audio = try? await client.withDeadline(seconds: 5) {
-          try await client.readBack(line)
-        }
-        return .success(answer)
-      } catch let reason as Failure {
-        return .failure(reason)
-      } catch {
-        if let status = (socket.response as? HTTPURLResponse)?.statusCode, status != 101 {
-          return .failure(.status(status))
-        }
-        return .failure(.transport((error as NSError).code))
+    try await withTaskCancellationHandler {
+      try await client.withDeadline(seconds: input.automatic ? 14 : 22) {
+        try await client.respond(to: input, in: context, prompt: prompt, output: output)
       }
     } onCancel: {
       socket.cancel(with: .goingAway, reason: nil)
@@ -94,7 +71,7 @@ enum Classifier {
 
 private struct QwenSession {
   typealias Event = [String: Any]
-  typealias Failure = Classifier.Failure
+  typealias Failure = QwenTutor.Failure
   let socket: URLSessionWebSocketTask
 
   func withDeadline<T: Sendable>(
@@ -163,58 +140,42 @@ private struct QwenSession {
     try await send(["type": "conversation.item.create", "item": item])
   }
 
-  func classify(
-    _ question: Question, recording: Data?, prompt: String
-  ) async throws -> Classifier.Answer {
+  func respond(to input: TutorInput, in context: TutorContext, prompt: String,
+               output: @escaping QwenTutor.Output) async throws {
     try await waitFor("session.created")
-    var q = question
-    if let recording {
+    let state = String(decoding: try JSONEncoder().encode(context), as: UTF8.self)
+    let mode = input.automatic ? "操作引导" : "回答用户的问题"
+    try await configure(prompt + "\n本轮任务：\(mode)。当前界面状态：\(state)")
+    let voice: Bool
+    switch input {
+    case .guide:
+      voice = false
+      try await text("根据当前页面给出本步引导。")
+    case .redirect(let control):
+      voice = false
+      try await text("刚才误点了“\(control)”，页面未变。请纠正这一步。")
+    case .text(let question):
+      voice = false
+      guard TutorInput.valid(question) else { throw QwenTurn.Invalid.question }
+      try await text(question)
+    case .voice(let recording):
+      voice = true
       guard !recording.isEmpty, recording.count <= 30 * 32_000, recording.count.isMultiple(of: 2)
-      else { throw Failure.transcription }
-      q.question = "以本轮用户语音为准"
-      let state = String(decoding: try JSONEncoder().encode(q), as: UTF8.self)
-      try await configure(prompt + "\n当前状态为\(state)。按本轮语音识别意图，只返回 JSON。")
-      // PCM16 little-endian, mono 16 kHz. Only send this turn's recording.
+      else { throw QwenTurn.Invalid.question }
       for offset in stride(from: 0, to: recording.count, by: 6400) {
         let chunk = recording[offset..<min(offset + 6400, recording.count)]
         try await send(["type": "input_audio_buffer.append", "audio": chunk.base64EncodedString()])
       }
       try await send(["type": "input_audio_buffer.commit"])
-    } else {
-      guard q.valid else { throw Failure.invalidReply }
-      try await configure(prompt)
-      try await text(String(decoding: try JSONEncoder().encode(q), as: UTF8.self))
     }
-    try await send(["type": "response.create", "response": ["modalities": ["text"]]])
-    var turn = QwenTurn()
-    // The input transcript can arrive after response.done.
-    while !turn.completed || (recording != nil && turn.input == nil) {
-      try turn.accept(await receive())
-    }
-    if let input = turn.input, recording != nil {
-      q.question = input
-      guard q.valid else { throw Failure.transcription }
-    }
-    let tag: Intent
-    if let local = Question.localBoundary(q.question) {
-      tag = local
-    } else {
-      guard let intent = Question.parse(Data(turn.text.utf8)), let guarded = q.guarded(intent)
-      else { throw Failure.invalidReply }
-      tag = guarded
-    }
-    return Classifier.Answer(intent: tag, transcript: q.question)
-  }
-
-  func readBack(_ line: String) async throws -> Data? {
-    try await send(["type": "session.update", "session": [
-      "instructions": "分类已完成。你是中文朗读员。只逐字朗读最后一条消息中要求朗读的文字，严禁添加任何内容或返回 JSON。"
-    ]])
-    try await waitFor("session.updated")
-    try await text("请只朗读这句话：" + line)
     try await send(["type": "response.create"])
-    var turn = QwenTurn()
-    while !turn.completed { try turn.accept(await receive()) }
-    return turn.audioForLine(line)
+    var turn = QwenTurn(voice: voice)
+    while !turn.finished {
+      let event = try await receive()
+      for update in try turn.accept(event) {
+        try Task.checkCancellation()
+        await output(update)
+      }
+    }
   }
 }

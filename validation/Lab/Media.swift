@@ -21,7 +21,7 @@ final class SpeechProbe: @unchecked Sendable {
     }
     @MainActor func test() async -> [String:Any] {
         guard let chinese=AVSpeechSynthesisVoice(language:"zh-CN") else { return ["voice":false] }
-        let u=AVSpeechUtterance(string:"画面已关，模拟通话还在。")
+        let u=AVSpeechUtterance(string:Locale.current.localizedString(forLanguageCode:"zh") ?? "zh")
         u.voice=chinese
         voice.write(u) { [weak self] b in self?.measure(b) }
         for _ in 0..<60 {

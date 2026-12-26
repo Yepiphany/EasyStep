@@ -1,50 +1,82 @@
 import Foundation
 
-/// Accumulate a bounded realtime response. The server can finish speech and captions separately.
+/// Qwen can finish the input transcription after it has already sent its answer.
+/// Hold voice replies until that input passes the same privacy checks as typed questions.
 struct QwenTurn {
-  enum Invalid: Error { case event }
-  private(set) var input: String?
-  private(set) var text = ""
-  private(set) var completed = false
-  private var caption = ""
-  private var pcm = Data()
+  enum Invalid: Error { case event, question }
+  enum Update: Sendable {
+    case transcript(String)
+    case caption(String)
+    case audio(Data)
+  }
+  private var waitingForInput: Bool
+  private var buffered = Data()
+  private var audioBytes = 0
   private var audioDone = false
+  private var text = ""
+  private var spoken = ""
+  private(set) var completed = false
+  var finished: Bool { completed && !waitingForInput }
+  var caption: String { (spoken.isEmpty ? text : spoken).trimmingCharacters(in: .whitespacesAndNewlines) }
 
-  mutating func accept(_ event: [String: Any]) throws {
+  init(voice: Bool) { waitingForInput = voice }
+
+  mutating func accept(_ event: [String: Any]) throws -> [Update] {
     guard let type = event["type"] as? String else { throw Invalid.event }
+    let previous = caption
+    var updates: [Update] = []
+    var release = false
     switch type {
     case "conversation.item.input_audio_transcription.completed":
-      guard let value = event["transcript"] as? String else { throw Invalid.event }
-      input = value.trimmingCharacters(in: .whitespacesAndNewlines)
+      guard waitingForInput else { return [] }
+      guard let value = event["transcript"] as? String, TutorInput.valid(value) else {
+        throw Invalid.question
+      }
+      waitingForInput = false
+      release = true
+      updates.append(.transcript(value))
     case "conversation.item.input_audio_transcription.failed", "error":
       throw Invalid.event
-    case "response.text.delta": text += event["delta"] as? String ?? ""
-    case "response.text.done": text = event["text"] as? String ?? text
-    case "response.audio_transcript.delta": caption += event["delta"] as? String ?? ""
-    case "response.audio_transcript.done": caption = event["transcript"] as? String ?? caption
-    case "response.audio.delta":
+    case "response.text.delta", "response.output_text.delta":
+      text += event["delta"] as? String ?? ""
+    case "response.text.done", "response.output_text.done":
+      text = event["text"] as? String ?? text
+    case "response.audio_transcript.delta", "response.output_audio_transcript.delta":
+      spoken += event["delta"] as? String ?? ""
+    case "response.audio_transcript.done", "response.output_audio_transcript.done":
+      spoken = event["transcript"] as? String ?? spoken
+    case "response.audio.delta", "response.output_audio.delta":
       guard !audioDone, let encoded = event["delta"] as? String,
-        let bytes = Data(base64Encoded: encoded), pcm.count + bytes.count <= 48_000 * 12
+        let bytes = Data(base64Encoded: encoded), audioBytes + bytes.count <= 48_000 * 20
       else { throw Invalid.event }
-      pcm.append(bytes)
-    case "response.audio.done": audioDone = true
+      audioBytes += bytes.count
+      buffered.append(bytes)
+    case "response.audio.done", "response.output_audio.done":
+      audioDone = true
     case "response.done":
       guard let response = event["response"] as? [String: Any],
         response["status"] as? String == "completed"
       else { throw Invalid.event }
+      if caption.isEmpty, let items = response["output"] as? [[String: Any]] {
+        for item in items {
+          for part in item["content"] as? [[String: Any]] ?? [] {
+            spoken += part["transcript"] as? String ?? part["text"] as? String ?? ""
+          }
+        }
+      }
+      guard !caption.isEmpty, audioBytes == 0 || (audioDone && audioBytes.isMultiple(of: 2))
+      else { throw Invalid.event }
       completed = true
-    default: break
+    default: return []
     }
-    guard text.utf8.count <= 512, caption.count <= 200 else { throw Invalid.event }
-  }
-
-  func audioForLine(_ line: String) -> Data? {
-    func normalized(_ value: String) -> String {
-      value.components(separatedBy: .punctuationCharacters.union(.whitespacesAndNewlines)).joined()
+    guard text.count <= 160, spoken.count <= 160, !caption.hasPrefix("{"),
+      !caption.hasPrefix("```") else { throw Invalid.event }
+    guard !waitingForInput else { return [] }
+    if !caption.isEmpty && (release || previous != caption) { updates.append(.caption(caption)) }
+    if !buffered.isEmpty, buffered.count.isMultiple(of: 2) {
+      updates.append(.audio(buffered))
+      buffered = Data()
     }
-    guard completed, audioDone, pcm.count >= 4800, pcm.count.isMultiple(of: 2),
-      !normalized(line).isEmpty, normalized(caption) == normalized(line)
-    else { return nil }
-    return pcm
+    return updates
   }
 }

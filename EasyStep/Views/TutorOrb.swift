@@ -32,20 +32,21 @@ struct TutorOrb: View {
   private var captionBottom: CGFloat { inCall ? controlsY - 44 : maxY }
   private var feedback: String {
     #if DEBUG
-      if !app.testIntent.isEmpty { return app.testIntent }
+      if DebugFixture.current != nil && app.voice.playedAudio { return "pcm:" + app.lastReply }
     #endif
-    return app.hint?.line ?? ""
+    return app.lastReply
   }
   private var ring: Color {
     switch phase {
     case .listening: Color(rgb: 0x25E879)
     case .speaking: Color(rgb: 0x359DFF)
-    case .preparing, .encoding, .waiting: .white
+    case .guiding, .preparing, .encoding, .waiting: .white
     case .idle: .clear
     }
   }
   private var label: String {
     switch phase {
+    case .guiding: "正在生成引导，轻点语音提问"
     case .preparing: "准备提问，轻点取消"
     case .listening: "正在听，轻点取消"
     case .encoding: "正在准备语音，轻点取消"
@@ -81,7 +82,7 @@ struct TutorOrb: View {
 
   var body: some View {
     ZStack(alignment: .topLeading) {
-      if !app.voice.caption.isEmpty { caption }
+      if app.panel == nil && !app.voice.caption.isEmpty { caption }
       avatar
       if hasControls { controls }
     }

@@ -65,11 +65,6 @@ struct WeChatPractice: View {
     if step == .inbox { app.navigate(.home) } else { move(.inbox) }
   }
 
-  private func redirect(_ message: String? = nil) {
-    let line = message ?? "请看金色光圈。" + step.instruction
-    if app.selectedTopic == .free { app.notify(line) } else { app.present(Hint(line)) }
-  }
-
   private var navigation: some View {
     ZStack {
       Text(step == .inbox ? "微信" : "女儿")
@@ -84,7 +79,7 @@ struct WeChatPractice: View {
         .accessibilityIdentifier("chatBack")
         Spacer()
         Button {
-          redirect()
+          app.redirect(from: step == .inbox ? "微信加号" : "聊天信息")
         } label: {
           Image(systemName: step == .inbox ? "plus.circle" : "ellipsis")
             .font(.system(size: step == .inbox ? 20 : 19, weight: .regular))
@@ -100,7 +95,7 @@ struct WeChatPractice: View {
   private var inbox: some View {
     VStack(spacing: 0) {
       Button {
-        redirect()
+        app.redirect(from: "搜索")
       } label: {
         HStack(spacing: 5) {
           Image(systemName: "magnifyingglass").font(.system(size: 16))
@@ -152,7 +147,7 @@ struct WeChatPractice: View {
 
   private func tab(_ icon: String, _ name: String, selected: Bool = false) -> some View {
     Button {
-      redirect()
+      app.redirect(from: name)
     } label: {
       VStack(spacing: 3) {
         Image("Chat" + icon).resizable().scaledToFit().frame(width: 26, height: 23)
@@ -225,13 +220,13 @@ struct WeChatPractice: View {
   private var composer: some View {
     HStack(spacing: 0) {
       Button {
-        redirect()
+        app.redirect(from: "切换语音输入")
       } label: {
         chatIcon("Audio")
       }
       .accessibilityLabel("切换语音输入")
       Button {
-        if expanded { move(.chat) } else { redirect() }
+        if expanded { move(.chat) } else { app.redirect(from: "聊天输入框") }
       } label: {
         ZStack(alignment: .trailing) {
           RoundedRectangle(cornerRadius: 8).fill(.white)
@@ -246,7 +241,7 @@ struct WeChatPractice: View {
       }
       .accessibilityLabel("聊天输入框")
       Button {
-        redirect()
+        app.redirect(from: "表情")
       } label: {
         chatIcon("Face")
       }
@@ -299,7 +294,7 @@ struct WeChatPractice: View {
   private func tool(_ icon: String, _ label: String) -> some View {
     let video = icon == "Video"
     return Button {
-      if video { move(.confirm) } else { redirect() }
+      if video { move(.confirm) } else { app.redirect(from: label) }
     } label: {
       VStack(spacing: 8) {
         Image("Chat" + icon).resizable().scaledToFit().frame(width: 32, height: 32)
@@ -331,7 +326,7 @@ struct WeChatPractice: View {
       .accessibilityIdentifier("confirmVideo")
       Divider()
       Button {
-        redirect("语音通话只能听声音。请点上面的“视频通话”。")
+        app.redirect(from: "语音通话")
       } label: {
         HStack(spacing: 8) {
           Image(systemName: "phone.fill").font(.system(size: 16))

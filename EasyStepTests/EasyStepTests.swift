@@ -10,6 +10,7 @@ import XCTest
       && name.contains("testOnline")
     {
       app.launchArguments.append("-liveModel")
+      app.launchEnvironment["EASYSTEP_TEST_QUESTION"] = "我的画面怎么黑了？"
     }
     let fixtures = [
       "testCameraDenied": "denied", "testCameraRollback": "cameraLost",
@@ -60,25 +61,24 @@ import XCTest
     XCTAssertEqual(control("daughter").label, "女儿")
     XCTAssertFalse(app.buttons["用样例画面"].exists)
     let tutor = control("tutor")
-    let caption = app.staticTexts["speechCaption"].firstMatch
-    func checkStep(_ name: String, _ instruction: String, _ target: String) {
-      XCTAssertTrue(caption.wait(for: \.label, toEqual: instruction, timeout: 3))
-      XCTAssertEqual(tutor.label, "小栗正在说话，轻点语音提问")
+    func checkStep(_ name: String, _ target: String) {
+      XCTAssertTrue(tutor.wait(for: \.label, toEqual: "正在生成引导，轻点语音提问", timeout: 3))
       XCTAssertTrue(tutor.isHittable)
-      XCTAssertFalse(caption.frame.intersects(control(target).frame))
+      XCTAssertTrue(control(target).isHittable)
+      XCTAssertFalse(app.staticTexts["speechCaption"].exists)
       picture(name)
     }
-    checkStep("微信列表", "请点“女儿”，打开聊天。", "daughter")
+    checkStep("微信列表", "daughter")
     tap("daughter")
-    checkStep("女儿聊天", "请点聊天框右边的加号。", "chatPlus")
+    checkStep("女儿聊天", "chatPlus")
     tap("chatPlus")
-    checkStep("更多功能", "请点第一排的“视频通话”。", "chatVideo")
+    checkStep("更多功能", "chatVideo")
     tap("chatTransfer")
-    XCTAssertTrue((tutor.value as? String ?? "").contains("金色光圈"))
+    XCTAssertEqual(tutor.label, "正在生成引导，轻点语音提问")
     tap("chatVideo")
-    checkStep("通话选择", "再点一次“视频通话”，和女儿通话。", "confirmVideo")
+    checkStep("通话选择", "confirmVideo")
     tap("audioCall")
-    XCTAssertTrue((tutor.value as? String ?? "").contains("只能听声音"))
+    XCTAssertEqual(tutor.label, "正在生成引导，轻点语音提问")
     tap("cancelCall")
     XCTAssertTrue(control("chatVideo").isHittable)
     tap("chatPlus")
@@ -93,12 +93,12 @@ import XCTest
     tap("audioCall")
     tap("confirmVideo")
     tap("关闭")
-    XCTAssertEqual(tutor.value as? String, "请点第一排的“视频通话”。")
+    XCTAssertEqual(tutor.label, "正在生成引导，轻点语音提问")
     XCTAssertTrue(control("chatVideo").isHittable)
     tap("chatVideo")
     tap("confirmVideo")
     tap("用样例画面")
-    assertGuide("请点右边的摄像头，打开画面。", target: "video")
+    assertGuide(target: "video")
   }
 
   func testWeChatTutorContinuity() {
@@ -131,8 +131,7 @@ import XCTest
     tap("T3")
     tap("daughter")
     enterQuestion("下一步点哪里")
-    XCTAssertTrue(app.staticTexts["speechCaption"].firstMatch.wait(
-      for: \.label, toEqual: "请点聊天框右边的加号。", timeout: 3))
+    XCTAssertEqual(control("tutor").label, "等待回答，轻点取消")
     tap("chatPlus")
     XCTAssertFalse(app.staticTexts["speechCaption"].exists)
   }
@@ -188,7 +187,7 @@ import XCTest
     tap("T1")
     dialDaughter()
     tap("用样例画面")
-    assertGuide("请点右下角的双箭头，给家人看看花。", target: "flip")
+    assertGuide(target: "flip")
   }
   func testListeningPauseSendsAutomatically() {
     tap("T3")
@@ -307,8 +306,8 @@ import XCTest
     tap("T1")
     dialDaughter()
     tap("用样例画面")
-    assertGuide("请点右下角的双箭头，给家人看看花。", target: "flip")
-    XCTAssertEqual(app.staticTexts["speechCaption"].firstMatch.label, "请点右下角的双箭头，给家人看看花。")
+    assertGuide(target: "flip")
+    XCTAssertFalse(app.staticTexts["speechCaption"].exists)
     picture("进入切换练习")
     tap("inset")
     tap("tutor")
@@ -341,15 +340,14 @@ import XCTest
     tap("返回首页")
     XCTAssertTrue(control("T1").isHittable)
   }
-  private func assertGuide(_ line: String, target: String?) {
-    let tutor = control("tutor")
-    XCTAssertTrue(tutor.wait(for: \.label, toEqual: "小栗正在说话，轻点语音提问", timeout: 4))
-    XCTAssertEqual(tutor.value as? String, line)
+  private func assertGuide(target: String?) {
+    XCTAssertTrue(control("tutor").wait(
+      for: \.label, toEqual: "正在生成引导，轻点语音提问", timeout: 4))
     for key in ["video", "flip", "mic"] {
       XCTAssertEqual(control(key).value as? String == "当前提示的按钮", key == target, key)
     }
   }
-  func testAlwaysNarratesWithLegacyReadingOff() {
+  func testRequestsGuidanceWithoutLocalFallback() {
     // Simulate the old saved preference via the launch argument defaults domain.
     app.terminate()
     app.launchArguments += ["-read", "NO"]
@@ -365,29 +363,28 @@ import XCTest
     dialDaughter()
     XCTAssertFalse(app.switches["lessonReading"].exists)
     tap("用样例画面")
-    assertGuide("请点右下角的双箭头，给家人看看花。", target: "flip")
-    XCTAssertTrue(app.staticTexts["小栗"].exists)
+    assertGuide(target: "flip")
     XCTAssertTrue(control("tutor").wait(for: \.label, toEqual: "语音助手小栗，轻点语音提问，拖动换位置", timeout: 7))
     XCTAssertFalse(app.staticTexts["speechCaption"].firstMatch.exists)
     tap("pause")
     tap("重新开始")
     dialDaughter()
     tap("用样例画面")
-    assertGuide("请点右下角的双箭头，给家人看看花。", target: "flip")
+    assertGuide(target: "flip")
   }
   func testAutomaticRecoveryGuide() {
     tap("T2")
     dialDaughter()
     tap("用样例画面")
-    assertGuide("请点右边的摄像头，打开画面。", target: "video")
+    assertGuide(target: "video")
     picture("进入恢复练习")
     tap("video")
-    assertGuide("请点右下角的双箭头，给家人看看花。", target: "flip")
+    assertGuide(target: "flip")
     tap("flip")
-    assertGuide("请再点一次右下角的双箭头，切回自己。", target: "flip")
+    assertGuide(target: "flip")
     tap("pause")
     tap("继续通话")
-    assertGuide("请再点一次右下角的双箭头，切回自己。", target: "flip")
+    assertGuide(target: "flip")
     tap("flip")
     assertCompleted()
     tap("返回首页")
@@ -408,11 +405,15 @@ import XCTest
   func testPrivacyAndFallback() {
     startRecovery()
     enterQuestion("我不想让她看见我。")
-    assertGuide("想关着画面，还是展示东西？", target: nil)
+    XCTAssertEqual(control("tutor").label, "等待回答，轻点取消")
     XCTAssertFalse(app.buttons["保持关闭"].exists)
     XCTAssertFalse(app.buttons["展示东西"].exists)
+    tap("取消")
     enterQuestion("保持关闭")
-    assertGuide("画面已关，可以保持这样。", target: nil)
+    XCTAssertEqual(control("tutor").label, "等待回答，轻点取消")
+    tap("pause")
+    tap("继续通话")
+    assertGuide(target: nil)
     XCTAssertFalse(control("flip").isEnabled)
   }
   func submitExample() {
@@ -547,7 +548,7 @@ import XCTest
     tap("chatVideo")
     tap("confirmVideo")
     tap("用样例画面")
-    assertGuide("请点右下角的双箭头，给家人看看花。", target: "flip")
+    assertGuide(target: "flip")
     for key in ["mic", "speaker", "video", "hang", "effect", "flip", "tutor", "pause"] {
       let b = control(key)
       XCTAssertTrue(b.isHittable, key)
@@ -574,21 +575,24 @@ import XCTest
     XCTAssertFalse(app.buttons["确认发送"].exists)
   }
 
-  func testOnline() async throws {
-    try XCTSkipUnless(app.launchArguments.contains("-liveModel"), "需显式启用千问合成问句联调")
-    startRecovery()
-    submitExample()
-    let hasIntent = NSPredicate(format: "value == %@", "show_item")
+  private func expectQwenSpeech() async {
+    let tutor = control("tutor")
     let result = XCTNSPredicateExpectation(
-      predicate: hasIntent, object: app.buttons["tutor"].firstMatch)
-    let status = await XCTWaiter.fulfillment(of: [result], timeout: 15)
-    if app.staticTexts["暂时无法回答，请修改问题或稍后再试。"].exists {
-      picture("联网回退")
-      let reason = app.staticTexts["暂时无法回答，请修改问题或稍后再试。"].label
-      XCTFail("千问在线请求未通过。\(reason)")
-      return
-    }
+      predicate: NSPredicate(format: "value BEGINSWITH 'pcm:' AND value != 'pcm:'"), object: tutor)
+    let status = await XCTWaiter.fulfillment(of: [result], timeout: 28)
     XCTAssertEqual(status, .completed)
+    let caption = app.staticTexts["speechCaption"].firstMatch
+    XCTAssertTrue(caption.exists)
+    XCTAssertFalse(caption.label.isEmpty)
+    XCTAssertFalse(caption.label.hasPrefix("{"))
+  }
+
+  func testOnline() async throws {
+    try XCTSkipUnless(app.launchArguments.contains("-liveModel"), "需显式启用千问联调")
+    startRecovery()
+    await expectQwenSpeech()
+    submitExample()
+    await expectQwenSpeech()
     XCTAssertFalse(control("flip").isEnabled)
     XCTAssertEqual(control("video").label, "摄像头已关")
     picture("在线回答后画面仍关闭")
@@ -600,16 +604,10 @@ import XCTest
     picture("在线求助后完成")
   }
   func testOnlineVoice() async throws {
-    try XCTSkipUnless(app.launchArguments.contains("-liveModel"), "仅联调时发送应用自带的合成音频")
+    try XCTSkipUnless(app.launchArguments.contains("-liveModel"), "仅联调时发送临时合成的测试问题")
     startRecovery()
     tap("tutor")
-    let tutor = control("tutor")
-    let result = XCTNSPredicateExpectation(
-      predicate: NSPredicate(format: "value == %@", "show_item:pcm"), object: tutor)
-    let status = await XCTWaiter.fulfillment(of: [result], timeout: 25)
-    XCTAssertEqual(status, .completed)
-    XCTAssertTrue(app.staticTexts["speechCaption"].firstMatch.wait(
-      for: \.label, toEqual: "打开后先看到自己。", timeout: 3))
+    await expectQwenSpeech()
     XCTAssertFalse(control("flip").isEnabled)
     XCTAssertEqual(control("video").label, "摄像头已关")
     picture("千问音频回答")

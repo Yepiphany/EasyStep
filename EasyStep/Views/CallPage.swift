@@ -88,8 +88,7 @@ struct CallPage: View {
       Spacer()
       if app.mayMeasure && app.preview.motionAvailable {
         Button {
-          app.motion.toggle()
-          if app.motion { app.preview.observeMotion() } else { app.preview.stopMotion() }
+          app.toggleMotion()
         } label: {
           Image(systemName: "gyroscope").frame(width: 48, height: 48)
             .foregroundStyle(app.motion ? Color.mint : Color.white)
@@ -155,7 +154,7 @@ struct CallPage: View {
     _ id: String, _ symbol: String, label: String = "", off: Bool = false, diameter d: CGFloat,
     mark: Control? = nil, action: @escaping () -> Void
   ) -> some View {
-    let lit = mark != nil && app.hint?.mark == mark
+    let lit = mark != nil && app.highlight == mark
     let actionName = ["effect": "切换背景效果", "hang": "挂断", "flip": "切换镜头"][id] ?? label
     let on =
       off

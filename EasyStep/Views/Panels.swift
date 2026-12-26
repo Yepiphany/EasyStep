@@ -58,6 +58,9 @@ struct PanelView: View {
       if !app.warning.isEmpty { Text(app.warning).foregroundStyle(Color.danger) }
       switch panel {
       case .source:
+        if !app.voice.caption.isEmpty {
+          Text(app.voice.caption).accessibilityIdentifier("speechCaption")
+        }
         sourceButton("用样例画面", icon: "photo") { app.begin(live: false) }
         sourceButton("用本机镜头", icon: "camera") { app.selectCamera() }
       case .denied:
@@ -71,16 +74,16 @@ struct PanelView: View {
         Toggle("放大文字", isOn: $model.large).frame(minHeight: 52)
         Divider()
         Text(TutorOrb.title).font(.headline)
-        if Classifier.configured {
-          Text("轻点头像，看到绿圈就可以说话。停顿约 3 秒或点“说完了”，问题录音和练习状态会自动发给阿里云千问。")
+        if QwenTutor.configured {
+          Text("千问会根据练习状态提供语音引导。轻点头像，看到绿圈就可以说话。停顿约 3 秒或点“说完了”，问题录音和练习状态会自动发给阿里云千问。")
           Text("录音时再点头像可以取消。不会发送画面，请勿说出个人信息。")
             .foregroundStyle(Color.muted)
         } else {
-          Text("千问未配置或凭证已过期。轻点头像可打字询问下一步。")
+          Text("千问未配置或凭证已过期，在线引导和问答暂不可用。")
         }
         Text("拖动头像可以换位置。自由练习时，\(TutorOrb.name)只在您提问后回答。点右上角的小窗可以交换大小窗。")
       case .pause:
-        Text(app.lesson.goal).font(.headline)
+        Text(app.lesson.topic.name).font(.headline)
         Text(app.lesson.source).foregroundStyle(Color.muted)
         Action("继续通话") { app.resume() }
         Action("重新开始", .outlined) { app.choose(app.lesson.topic) }
@@ -96,11 +99,11 @@ struct PanelView: View {
         TextField("请勿填写个人信息", text: $model.input, axis: .vertical)
           .lineLimit(2...5).padding().background(Color.mist, in: .rect(cornerRadius: 15))
           .accessibilityLabel("您的问题")
-        if Classifier.configured {
+        if QwenTutor.configured {
           Text("在线提问会将问题和练习状态发给阿里云千问。").foregroundStyle(Color.muted)
         }
         Action("发送") { app.submit() }
-        if Classifier.configured {
+        if QwenTutor.configured {
           Action("重新说", .soft, icon: "mic") { app.listen() }
         }
       }

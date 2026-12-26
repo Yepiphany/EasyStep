@@ -82,13 +82,7 @@ struct LabView: View {
         request=Task { @MainActor in
             let tag=await Network.classify(q)
             guard n==ticket,!Task.isCancelled else {return}
-            switch Gate.safe(tag,q) {
-            case "show_item":answer="模型理解 · 模拟通话还在。画面关着，现在看不到桌上的东西。"
-            case "restore":answer="模型理解 · 画面已关，打开后先显示前置。"
-            case "privacy_unclear":answer="模型理解 · 您想保持关闭，还是展示东西？"
-            case "stay_off":answer="模型理解 · 可以保持关闭。"
-            default:answer="本机固定帮助 · 请选择要了解的状态"
-            }
+            answer=Gate.safe(tag,q)
         }
     }
     @MainActor func test() async {

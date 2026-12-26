@@ -1,20 +1,27 @@
 import AVFoundation
 import UIKit
 
-enum OrbPhase { case idle, preparing, listening, encoding, waiting, speaking }
+enum OrbPhase { case idle, guiding, preparing, listening, encoding, waiting, speaking }
 
 @MainActor @Observable
-final class Voice: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerDelegate {
+final class Voice: NSObject {
   var phase = OrbPhase.idle
   var onUnavailable: (() -> Void)?
   var onSilence: (() -> Void)?
   var onRecording: ((Data) -> Void)?
   var onAudioError: (() -> Void)?
-  private var clips: [String: String] = [:]
+  var onInterrupted: (() -> Void)?
   private var epoch = 0
-  private var player: AVAudioPlayer?
-  private var synth = AVSpeechSynthesizer()
-  private var pending: AVSpeechUtterance?
+  private var output: AVAudioEngine?
+  private var player: AVAudioPlayerNode?
+  private var pendingAudio = Data()
+  private var buffersInFlight = 0
+  private var playbackFailed = false
+  private var replyEnded = false
+  #if DEBUG
+    private(set) var playedAudio = false
+  #endif
+  private var textTimeout: Task<Void, Never>?
   private var engine = AVAudioEngine()
   @ObservationIgnored private var input: SpeechInput?
   private var encodingTask: Task<Void, Never>?
@@ -46,12 +53,6 @@ final class Voice: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerDelegate 
 
   override init() {
     super.init()
-    synth.delegate = self
-    if let u = Bundle.main.url(forResource: "lines", withExtension: "json"),
-      let data = try? Data(contentsOf: u)
-    {
-      clips = (try? JSONDecoder().decode([String: String].self, from: data)) ?? [:]
-    }
     NotificationCenter.default.addObserver(
       self, selector: #selector(interrupt),
       name: AVAudioSession.interruptionNotification, object: nil)
@@ -63,19 +64,30 @@ final class Voice: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerDelegate 
       Task { @MainActor in
         if self.phase == .listening || self.phase == .preparing {
           self.unavailable()
-        } else if self.phase != .waiting {
-          self.stop()
+        } else if self.phase != .idle {
+          self.onInterrupted?()
         }
       }
     }
   }
   func stop() {
     epoch += 1
-    endCapture()
-    if let player { audioQueue.async { player.stop() } }
+    player?.stop()
+    output?.stop()
     player = nil
-    pending = nil
-    if synth.isSpeaking { synth.stopSpeaking(at: .immediate) }
+    output = nil
+    pendingAudio = Data()
+    buffersInFlight = 0
+    playbackFailed = false
+    replyEnded = false
+    textTimeout?.cancel()
+    textTimeout = nil
+    #if DEBUG
+      playedAudio = false
+      sampleVoice?.stopSpeaking(at: .immediate)
+      sampleVoice = nil
+    #endif
+    endCapture()
     encodingTask?.cancel()
     encodingTask = nil
     caption = ""
@@ -98,93 +110,88 @@ final class Voice: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerDelegate 
       }
     }
   }
-  func say(_ hint: Hint, pcm: Data? = nil) {
-    stop()
-    activate(recording: false) { [weak self] ok in
-      guard let self else { return }
-      guard ok else {
-        self.stop()
-        self.onAudioError?()
-        return
-      }
-      self.play(hint, pcm: pcm)
-    }
+  func display(_ text: String) {
+    caption = text
+    phase = .speaking
   }
-  private func play(_ hint: Hint, pcm: Data?) {
-    let audio = pcm.flatMap { try? AVAudioPlayer(data: Self.wav($0)) }
-      ?? clips[hint.line].flatMap { Bundle.main.url(forResource: $0, withExtension: "m4a") }
-        .flatMap { try? AVAudioPlayer(contentsOf: $0) }
-    if let audio {
-      player = audio
-      audio.delegate = self
-      audioQueue.async { [weak self] in
-        let started = audio.play()
-        DispatchQueue.main.async { [weak self] in
-          guard let self, self.player === audio else { return }
-          if started {
-            self.caption = hint.line
-            self.phase = .speaking
-          } else {
-            self.player = nil
-            self.synthesize(hint)
-          }
-        }
-      }
+
+  // Buffer only while AVAudioSession activates. Each following PCM block is queued in order.
+  func enqueue(_ pcm: Data) {
+    guard !playbackFailed, !pcm.isEmpty else { return }
+    if player != nil {
+      schedule(pcm)
       return
     }
-    synthesize(hint)
-  }
-  // AVAudioPlayer needs a WAV header. Qwen replies are mono, 24 kHz, 16-bit PCM.
-  private static func wav(_ pcm: Data) -> Data {
-    let sampleRate = 24_000
-    var data = Data("RIFF".utf8)
-    func append<T: FixedWidthInteger>(_ value: T) {
-      withUnsafeBytes(of: value.littleEndian) { data.append(contentsOf: $0) }
+    pendingAudio.append(pcm)
+    guard !sessionRequested else { return }
+    activate(recording: false) { [weak self] ok in
+      guard let self else { return }
+      guard ok, let format = AVAudioFormat(standardFormatWithSampleRate: 24_000, channels: 1)
+      else { self.failPlayback(); return }
+      let engine = AVAudioEngine()
+      let node = AVAudioPlayerNode()
+      engine.attach(node)
+      engine.connect(node, to: engine.mainMixerNode, format: format)
+      do {
+        try engine.start()
+        self.output = engine
+        self.player = node
+        self.schedule(self.pendingAudio)
+        self.pendingAudio = Data()
+        node.play()
+        #if DEBUG
+          self.playedAudio = true
+        #endif
+      } catch { self.failPlayback() }
     }
-    append(UInt32(36 + pcm.count))
-    data.append(contentsOf: "WAVEfmt ".utf8)
-    append(UInt32(16))
-    append(UInt16(1))
-    append(UInt16(1))
-    append(UInt32(sampleRate))
-    append(UInt32(sampleRate * 2))
-    append(UInt16(2))
-    append(UInt16(16))
-    data.append(contentsOf: "data".utf8)
-    append(UInt32(pcm.count))
-    data.append(pcm)
-    return data
   }
-  private func synthesize(_ hint: Hint) {
-    let u = AVSpeechUtterance(string: hint.line)
-    // Keep the fallback close to the bundled tutor when a recording can't play.
-    u.voice = AVSpeechSynthesisVoice.speechVoices()
-      .filter { $0.language == "zh-CN" && $0.gender == .female }
-      .max { $0.quality.rawValue < $1.quality.rawValue }
-      ?? AVSpeechSynthesisVoice(language: "zh-CN")
-    u.rate = 0.46
-    u.pitchMultiplier = 1.05
-    pending = u
-    synth.speak(u)
-  }
-  nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
-    Task { @MainActor in if self.player === player { self.stop() } }
-  }
-  nonisolated func speechSynthesizer(
-    _ synthesizer: AVSpeechSynthesizer, didStart utterance: AVSpeechUtterance
-  ) {
-    Task { @MainActor in
-      if self.pending === utterance {
-        self.caption = utterance.speechString
-        self.phase = .speaking
+
+  private func schedule(_ pcm: Data) {
+    guard let player, let buffer = AVAudioPCMBuffer(
+      pcmFormat: player.outputFormat(forBus: 0), frameCapacity: AVAudioFrameCount(pcm.count / 2)),
+      let channel = buffer.floatChannelData?[0]
+    else { failPlayback(); return }
+    buffer.frameLength = buffer.frameCapacity
+    pcm.withUnsafeBytes { raw in
+      for i in 0..<Int(buffer.frameLength) {
+        let sample = raw.loadUnaligned(fromByteOffset: i * 2, as: Int16.self)
+        channel[i] = Float(Int16(littleEndian: sample)) / 32_768
+      }
+    }
+    let v = epoch
+    buffersInFlight += 1
+    phase = .speaking
+    player.scheduleBuffer(buffer, completionCallbackType: .dataPlayedBack) { @Sendable [weak self] _ in
+      Task { @MainActor in
+        guard let self, self.epoch == v else { return }
+        self.buffersInFlight -= 1
+        if self.replyEnded && self.buffersInFlight == 0 { self.stop() }
       }
     }
   }
-  nonisolated func speechSynthesizer(
-    _ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance
-  ) {
-    Task { @MainActor in if self.pending === utterance { self.stop() } }
+
+  private func failPlayback() {
+    pendingAudio = Data()
+    playbackFailed = true
+    onAudioError?()
+    if replyEnded { finishReply() }
   }
+
+  func finishReply() {
+    replyEnded = true
+    guard pendingAudio.isEmpty, buffersInFlight == 0 else { return }
+    if player != nil && !playbackFailed {
+      stop()
+    } else {
+      // If only text is available, leave the generated caption readable.
+      let v = epoch
+      textTimeout = Task {
+        try? await Task.sleep(for: .seconds(max(5, Double(caption.count) / 4)))
+        if !Task.isCancelled && epoch == v { stop() }
+      }
+    }
+  }
+
   private func unavailable() {
     stop()
     onUnavailable?()
@@ -229,28 +236,50 @@ final class Voice: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerDelegate 
   }
 
   #if DEBUG
+    private var sampleVoice: AVSpeechSynthesizer?
+
     private func startSample(_ fixture: DebugFixture, _ v: Int) {
       if fixture == .voiceSilence {
         beginCapture(sampleRate: 16_000, v)
         return
       }
-      guard let sample = DebugFixture.audioSample() else {
-        unavailable()
+      if CommandLine.arguments.contains("-liveModel") {
+        guard let example = ProcessInfo.processInfo.environment["EASYSTEP_TEST_QUESTION"] else {
+          unavailable()
+          return
+        }
+        let synth = AVSpeechSynthesizer()
+        sampleVoice = synth
+        let question = AVSpeechUtterance(string: example)
+        question.voice = AVSpeechSynthesisVoice(language: "zh-CN")
+        synth.write(question) { @Sendable [weak self] buffer in
+          guard let audio = buffer as? AVAudioPCMBuffer else { return }
+          let rate = audio.format.sampleRate
+          let frames = Int(audio.frameLength)
+          let samples = audio.floatChannelData.map {
+            Array(UnsafeBufferPointer(start: $0[0], count: frames))
+          } ?? []
+          Task { @MainActor in
+            guard let self, self.epoch == v else { return }
+            if self.phase == .preparing { self.beginCapture(sampleRate: rate, v) }
+            if frames == 0 { self.simulatePause(rate, v) }
+            else if samples.isEmpty { self.unavailable() }
+            else { self.receive(samples, v) }
+          }
+        }
         return
       }
-      beginCapture(sampleRate: sample.rate, v)
-      // The same audio path handles tap-to-finish and a natural pause.
-      let size = 1024
-      for start in stride(from: 0, to: sample.samples.count, by: size) {
-        receive(Array(sample.samples[start..<min(start + size, sample.samples.count)]), v)
-      }
-      if fixture == .voiceSample {
-        Task {
-          for _ in 0..<31 {
-            try? await Task.sleep(for: .milliseconds(100))
-            guard v == epoch, phase == .listening else { return }
-            receive(Array(repeating: 0, count: Int(sample.rate / 10)), v)
-          }
+      beginCapture(sampleRate: 16_000, v)
+      receive(Array(repeating: 0.1, count: 8000), v)
+      if fixture == .voiceSample { simulatePause(16_000, v) }
+    }
+
+    private func simulatePause(_ rate: Double, _ v: Int) {
+      Task {
+        for _ in 0..<31 {
+          try? await Task.sleep(for: .milliseconds(100))
+          guard v == epoch, phase == .listening else { return }
+          receive(Array(repeating: 0, count: Int(rate / 10)), v)
         }
       }
     }

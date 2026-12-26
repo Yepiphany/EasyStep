@@ -15,11 +15,10 @@ assert "NSSpeechRecognitionUsageDescription" not in meta
 assert not (root / "Frameworks" / "whisper.framework").exists()
 assert not list(root.glob("ggml-*.bin"))
 assert (root / "Assets.car").stat().st_size
-assert (root / "IntentPrompt.txt").stat().st_size
-lines = json.loads((root / "lines.json").read_text(encoding="utf-8"))
-assert len(lines) == 45 and len(set(lines.values())) == len(lines)
-for clip in lines.values():
-    assert (root / (clip + ".m4a")).stat().st_size
+assert (root / "TutorPrompt.txt").stat().st_size
+assert not (root / "lines.json").exists()
+assert not (root / "IntentPrompt.txt").exists()
+assert not list(root.rglob("*.m4a"))
 data = (root / ".env").read_bytes()
 if sys.argv[2] == "offline":
     assert not data
@@ -30,4 +29,4 @@ else:
     else:
         credential = json.loads(data)
         assert set(credential) == {"token", "expires_at"} and credential["token"].startswith("st-")
-print("Bundle OK:", sys.argv[2], f"configuration, 3 purpose strings, assets, prompt, {len(lines)} clips.")
+print("Bundle OK:", sys.argv[2], "configuration, 3 purpose strings, assets, live tutor prompt, no canned audio.")

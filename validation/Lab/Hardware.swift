@@ -157,7 +157,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     func speak() {
         stop()
         try? AVAudioSession.sharedInstance().setCategory(.playback)
-        let u=AVSpeechUtterance(string:"这是模拟通话。您可以自己试一试。")
+        let u=AVSpeechUtterance(string:Locale.current.localizedString(forLanguageCode:"zh") ?? "zh")
         u.voice=AVSpeechSynthesisVoice(language:"zh-CN")
         synth.speak(u)
     }

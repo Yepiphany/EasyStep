@@ -1,0 +1,92 @@
+import Foundation
+
+enum DialStep {
+  case inbox, chat, tools, confirm
+
+  var screen: String {
+    switch self {
+    case .inbox: "微信列表"
+    case .chat: "女儿聊天"
+    case .tools: "更多功能"
+    case .confirm: "选择通话方式"
+    }
+  }
+
+  var target: String {
+    switch self {
+    case .inbox: "搜索框下方的女儿联系人"
+    case .chat: "底部聊天输入框右侧的加号"
+    case .tools: "下方功能区第一排第三个视频通话"
+    case .confirm: "底部菜单最上方的视频通话，语音通话上方"
+    }
+  }
+}
+
+enum TutorInput {
+  case guide, redirect(String), text(String), voice(Data)
+
+  var automatic: Bool {
+    switch self {
+    case .guide, .redirect: true
+    case .text, .voice: false
+    }
+  }
+
+  static func valid(_ text: String) -> Bool {
+    let s = text.precomposedStringWithCompatibilityMapping.replacingOccurrences(
+      of: #"[\s().\-·]"#, with: "", options: .regularExpression)
+    return !s.isEmpty && text.unicodeScalars.count <= 120
+      && s.range(of: #"\d{4,}|@|验证码|密码|身份证"#, options: .regularExpression) == nil
+  }
+}
+
+/// Only display state and task metadata cross the network. No frames or chat messages.
+struct TutorContext: Encodable {
+  let task: String
+  let screen: String
+  var target: String?
+  var controls: [String]?
+  var camera: String?
+  var source: String?
+  var microphone: String?
+  var speaker: String?
+  var localPane: String?
+  var effect: Bool?
+  var lastAction: String?
+  var keepCameraOff: Bool?
+
+  init(topic: Topic, step: DialStep, choosingSource: Bool = false) {
+    task = topic.name
+    screen = choosingSource ? "选择画面来源" : step.screen
+    if choosingSource {
+      controls = ["上方用样例画面", "下方用本机镜头"]
+    } else {
+      target = step.target
+    }
+  }
+
+  init(lesson: Lesson, swapped: Bool, speaker: Bool, effect: Bool, lastAction: String?,
+       motionDetection: Bool? = nil) {
+    task = lesson.topic.name
+    screen = lesson.completed ? "练习完成" : "模拟视频通话中"
+    guard !lesson.completed else { return }
+    source = lesson.source
+    camera = lesson.on ? lesson.direction : "已关，记忆" + (lesson.rear ? "后置" : "前置")
+    microphone = lesson.muted ? "已关" : "已开"
+    self.speaker = speaker ? "已开" : "已关"
+    localPane = swapped ? "大窗" : "右上角小窗"
+    self.effect = effect
+    self.lastAction = lastAction
+    keepCameraOff = lesson.keepOff
+    let video = lesson.on ? "摄像头已开" : "摄像头已关"
+    controls = [
+      "左上角暂停", "右上角小窗交换画面", "第一排左侧麦克风", "第一排中间扬声器",
+      "第一排右侧" + video, "左下角背景效果", "下方中间红色挂断",
+      lesson.on ? "右下角双箭头切换镜头" : "右下角双箭头不可用",
+    ]
+    if let motionDetection {
+      controls?.append(motionDetection ? "右上角停止转动检测" : "右上角查看手机转动")
+    }
+    target = lesson.target?.rawValue
+  }
+}

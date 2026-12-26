@@ -155,10 +155,14 @@ struct ResultPage: View {
         } else {
           Image(systemName: "phone.down.fill").font(.largeTitle)
         }
+        if !app.voice.caption.isEmpty {
+          Text(app.voice.caption).multilineTextAlignment(.center).padding(.horizontal)
+            .accessibilityIdentifier("speechCaption")
+        }
         Text(a.resultTitle).font(.title.bold()).accessibilityIdentifier("outcome")
           .accessibilityActions {
             if app.voice.phase == .speaking {
-              Button("停止朗读") { app.voice.stop() }
+              Button("停止朗读") { app.invalidate() }
             }
           }
       }.frame(maxWidth: .infinity, minHeight: 228).background(
