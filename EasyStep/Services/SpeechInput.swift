@@ -1,8 +1,7 @@
 import AVFoundation
 import Accelerate
 
-/// Own the samples until the user finishes. An endpoint from a recognizer must
-/// never end microphone capture. No recording is written to disk.
+/// Detect the end of the utterance and keep only this turn's samples in memory.
 struct SpeechInput {
   let sampleRate: Double
   private var samples = [Float]()
@@ -10,7 +9,7 @@ struct SpeechInput {
   private var quiet = 0.0
   private(set) var heardSpeech = false
   private var firstSound: Int?
-  private(set) var lastSound = 0
+  private var lastSound = 0
   var startingToSpeak: Bool { voiced > 0 && quiet <= 0.2 }
 
   init(sampleRate: Double) {
@@ -50,11 +49,6 @@ struct SpeechInput {
     return input
   }
 
-  func liveBuffer(blockSize: Int, initial: Bool) -> AVAudioPCMBuffer? {
-    // Include the first syllables recorded while waiting for sustained speech.
-    buffer(samples.suffix(initial ? max(blockSize, Int(sampleRate)) : blockSize))
-  }
-
   /// Qwen accepts little-endian mono PCM16, without a container header.
   func pcm16() -> Data? {
     guard let audio = converted(), let channel = audio.floatChannelData?[0] else { return nil }
@@ -65,8 +59,7 @@ struct SpeechInput {
     return samples.withUnsafeBytes { Data($0) }
   }
 
-  /// Both local recognizers take the same mono 16 kHz utterance for a full decode.
-  func converted() -> AVAudioPCMBuffer? {
+  private func converted() -> AVAudioPCMBuffer? {
     guard let firstSound, !samples.isEmpty else { return nil }
     // Keep half a second of context, including soft initial and final syllables.
     let padding = Int(sampleRate * 0.5)

@@ -4,11 +4,7 @@
   /// Used only by the isolated UI test process. Never load fixtures in the user's database.
   enum DebugFixture: String {
     case denied, cameraLost, voiceUnavailable
-    case voiceSample, voiceFailure, voicePartial, voiceDelayed, voiceSilence
-
-    var isVoiceSample: Bool {
-      [.voiceSample, .voiceFailure, .voicePartial, .voiceDelayed, .voiceSilence].contains(self)
-    }
+    case voiceSample, voiceManual, voiceSilence
 
     static func audioSample() -> (rate: Double, samples: [Float])? {
       guard let url = Bundle.main.url(forResource: "line1", withExtension: "m4a"),

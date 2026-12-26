@@ -2,7 +2,6 @@ import AVFoundation
 import CoreMotion
 import CoreImage
 import UIKit
-import Speech
 
 // Only the capture queue may configure or run the session. No photo, movie or audio output.
 final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
@@ -151,29 +150,9 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
 }
 
 @MainActor final class Voice:ObservableObject {
-    private let synth=AVSpeechSynthesizer(), engine=AVAudioEngine()
-    private let recognizer=SFSpeechRecognizer(locale:Locale(identifier:"zh-CN"))
-    private var recognition:SFSpeechRecognitionTask?
-    private var input:SFSpeechAudioBufferRecognitionRequest?
-    private var tap=false, epoch=0
-    @Published var note="只在本机转写，不发送"
-    @Published var listening=false
-    var supportsLocal:Bool { recognizer?.supportsOnDeviceRecognition == true }
+    private let synth=AVSpeechSynthesizer()
     func stop() {
-        epoch+=1
         synth.stopSpeaking(at:.immediate)
-        if tap {
-            engine.stop()
-            engine.inputNode.removeTap(onBus:0)
-            tap=false
-        }
-        input?.endAudio()
-        recognition?.cancel()
-        recognition=nil
-        input=nil
-        if listening { try? AVAudioSession.sharedInstance().setActive(false,options:.notifyOthersOnDeactivation) }
-        listening=false
-        note="已停止"
     }
     func speak() {
         stop()
@@ -181,43 +160,5 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         let u=AVSpeechUtterance(string:"这是模拟通话。您可以自己试一试。")
         u.voice=AVSpeechSynthesisVoice(language:"zh-CN")
         synth.speak(u)
-    }
-    func listen() async {
-        stop()
-        let key=epoch
-        guard let recognizer, supportsLocal, recognizer.isAvailable else {note="本机中文转写不可用，改用点选";return}
-        let auth=await withCheckedContinuation { next in
-            SFSpeechRecognizer.requestAuthorization { next.resume(returning:$0) }
-        }
-        guard key==epoch else {return}
-        guard auth == .authorized else {note="语音权限不可用，改用点选";return}
-        let ok=await AVAudioApplication.requestRecordPermission()
-        guard key==epoch else {return}
-        guard ok, UIApplication.shared.applicationState == .active else {note="收音未开启，可重试或点选";return}
-        let req=SFSpeechAudioBufferRecognitionRequest()
-        req.requiresOnDeviceRecognition=true
-        req.shouldReportPartialResults=true
-        do {
-            let session=AVAudioSession.sharedInstance()
-            try session.setCategory(.record,mode:.measurement)
-            try session.setActive(true)
-            listening=true
-            input=req
-            let node=engine.inputNode, format=engine.inputNode.outputFormat(forBus:0)
-            guard format.sampleRate>0, format.channelCount>0 else {stop();note="无可用输入";return}
-            node.installTap(onBus:0,bufferSize:1024,format:format) { buffer,_ in req.append(buffer) }
-            tap=true
-            recognition=recognizer.recognitionTask(with:req) { [weak self] r,error in
-                let text=r?.bestTranscription.formattedString
-                let end=(r?.isFinal==true || error != nil)
-                Task { @MainActor in
-                    guard let self,key==self.epoch else {return}
-                    if end {self.stop()}
-                    self.note=text ?? "未能本地转写，可改点选"
-                }
-            }
-            try engine.start()
-            note="正在听您的问题，点停止可清空"
-        } catch {stop();note="无法收音，改用点选"}
     }
 }

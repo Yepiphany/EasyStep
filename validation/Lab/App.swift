@@ -1,5 +1,4 @@
 import SwiftUI
-import Speech
 import AVFoundation
 
 @main struct LabApp:App {
@@ -42,13 +41,11 @@ struct LabView: View {
                     Text("画面帧 \(hw.frameCount)  ·  转动样本 \(hw.sensorCount)").monospacedDigit()
                     Text("已确认镜头  " + hw.transitions.suffix(6).joined(separator:" → "))
                 }
-                Section("e · 语音只在本机处理") {
+                Section("e · 语音播放") {
                     HStack {
                         Button("试读") {voice.speak()}
-                        Button("试说") {Task {await voice.listen()}}.disabled(voice.listening)
-                        Button("停止并清空") {voice.stop()}
+                        Button("停止播放") {voice.stop()}
                     }.buttonStyle(.bordered)
-                    Text(voice.note)
                 }
                 #if targetEnvironment(simulator)
                 Section("b · d  回环服务 · 仅合成问题") {
@@ -101,7 +98,6 @@ struct LabView: View {
             var report=try await runChecks(f)
             report["platform"]="iOS Simulator "+UIDevice.current.systemVersion
             report["motionAvailable"]=hw.available
-            report["supportsLocalSpeech"]=voice.supportsLocal
             report["frontCamera"]=AVCaptureDevice.default(.builtInWideAngleCamera,for:.video,position:.front) != nil
             report["backCamera"]=AVCaptureDevice.default(.builtInWideAngleCamera,for:.video,position:.back) != nil
             let probe=SpeechProbe()

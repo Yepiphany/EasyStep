@@ -23,7 +23,7 @@ struct TutorOrb: View {
   private var phase: OrbPhase { app.voice.phase }
   private var width: CGFloat { size.width }
   private var inCall: Bool { app.route == .call }
-  private var hasControls: Bool { phase == .listening || phase == .transcribing || phase == .waiting }
+  private var hasControls: Bool { phase == .listening || phase == .encoding || phase == .waiting }
   private var controlsY: CGFloat { inCall ? size.height * 0.59 : area.maxY - 44 }
   private var minY: CGFloat { area.minY + (inCall ? 0 : 12) }
   private var maxY: CGFloat {
@@ -40,7 +40,7 @@ struct TutorOrb: View {
     switch phase {
     case .listening: Color(rgb: 0x25E879)
     case .speaking: Color(rgb: 0x359DFF)
-    case .preparing, .transcribing, .waiting: .white
+    case .preparing, .encoding, .waiting: .white
     case .idle: .clear
     }
   }
@@ -48,7 +48,7 @@ struct TutorOrb: View {
     switch phase {
     case .preparing: "准备提问，轻点取消"
     case .listening: "正在听，轻点取消"
-    case .transcribing: "正在转成文字，轻点取消"
+    case .encoding: "正在准备语音，轻点取消"
     case .waiting: "等待回答，轻点取消"
     case .speaking: "\(Self.name)正在说话，轻点语音提问"
     case .idle: "\(Self.title)，轻点语音提问，拖动换位置"
@@ -74,7 +74,7 @@ struct TutorOrb: View {
     let inset = beside ? -radius : gap
     let top = above ? minY : max(minY, point.y + inset)
     let bottom = above ? min(captionBottom, point.y - inset) : captionBottom
-    return SpeechCaption(text: app.voice.caption, speaking: phase == .speaking)
+    return SpeechCaption(text: app.voice.caption)
       .frame(width: max(0, end - x), height: max(0, bottom - top), alignment: above ? .bottom : .top)
       .offset(x: x, y: top)
   }
@@ -90,7 +90,11 @@ struct TutorOrb: View {
   private var controls: some View {
     HStack(spacing: 12) {
       if app.voice.phase == .listening {
-        Text("正在听").fontWeight(.medium)
+        VStack(spacing: 2) {
+          Text("正在听")
+          Text("说完自动发给千问").font(.system(size: app.large ? 15 : 14))
+        }
+        .lineLimit(1).minimumScaleFactor(0.8)
         Button("说完了") { app.voice.finishListening() }
           .padding(.horizontal, 16).frame(minHeight: 48)
           .background(Color.pine, in: Capsule())
@@ -156,7 +160,6 @@ struct TutorOrb: View {
 
 private struct SpeechCaption: View {
   let text: String
-  let speaking: Bool
 
   private var message: some View {
     Text(text)
@@ -169,16 +172,15 @@ private struct SpeechCaption: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 5) {
-      Label(speaking ? TutorOrb.name : "您", systemImage: speaking ? "waveform" : "mic.fill")
+      Label(TutorOrb.name, systemImage: "waveform")
         .font(.subheadline.bold())
-        .foregroundStyle(Color(rgb: speaking ? 0x9CD4FF : 0x8DF2BF))
+        .foregroundStyle(Color(rgb: 0x9CD4FF))
         .fixedSize()
       ViewThatFits(in: .vertical) {
         message
         ScrollView {
           message
         }
-        .defaultScrollAnchor(speaking ? .top : .bottom)
       }
     }
     .dynamicTypeSize(...DynamicTypeSize.accessibility2)

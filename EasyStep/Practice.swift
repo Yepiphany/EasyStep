@@ -24,7 +24,7 @@ enum DialStep {
   }
 }
 enum Panel {
-  case settings, source, denied, pause, exit, fault, ask, review
+  case settings, source, denied, pause, exit, fault, ask
   var coversCamera: Bool { self == .pause || self == .exit || self == .fault }
 }
 
@@ -36,8 +36,6 @@ enum Panel {
   private(set) var dialStep = DialStep.inbox
   private var useSample = false
   var large: Bool { didSet { defaults.set(large, forKey: "large") } }
-  var qwenVoice: Bool { didSet { defaults.set(qwenVoice, forKey: "qwenVoice") } }
-  private(set) var recording: Data?
   #if DEBUG
     var testIntent = ""
   #endif
@@ -72,23 +70,12 @@ enum Panel {
     #endif
     defaults = prefs
     large = prefs.bool(forKey: "large")
-    qwenVoice = prefs.bool(forKey: "qwenVoice")
-    voice.onRecording = { [weak self] clip in
-      guard let self, self.tutorActive, self.panel == nil else { return }
-      self.recording = clip
-      self.show(.review)
-    }
-    voice.onQuestion = { [weak self] in self?.heard($0) }
-    voice.onIncomplete = { [weak self] text in
-      guard let self, self.tutorActive, self.panel == nil else { return }
-      self.show(.ask)
-      self.input = text
-      self.warning = text.isEmpty ? "没听清，请再说一次或打字。" : "只听清了一部分，请修改或重新说。"
+    voice.onRecording = { [weak self] in self?.submit(recording: $0) }
+    voice.onSilence = { [weak self] in
+      self?.offerTyping("没听清，请再说一次或打字。")
     }
     voice.onUnavailable = { [weak self] in
-      guard let self, self.tutorActive, self.panel == nil else { return }
-      self.show(.ask)
-      self.warning = "本机语音识别不可用，请输入文字。"
+      self?.offerTyping("麦克风不可用，请输入文字。")
     }
     voice.onAudioError = { [weak self] in self?.notify("暂时不能播放语音，请稍后再试。") }
   }
@@ -111,7 +98,6 @@ enum Panel {
       testIntent = ""
     #endif
     voice.stop()
-    recording = nil
     if clear { hint = nil }
     input = ""
     warning = ""
@@ -120,8 +106,7 @@ enum Panel {
     voice.stop()
     warning = ""
     panel = p
-    if p != .review { recording = nil }
-    if p != .ask && p != .review { input = "" }
+    if p != .ask { input = "" }
   }
   func dismiss() {
     switch panel {
@@ -130,7 +115,6 @@ enum Panel {
       show(nil)
       goTo(.tools)
     case .denied: show(.source)
-    case .review: show(recording == nil ? .ask : nil)
     default: show(nil)
     }
   }
@@ -343,13 +327,23 @@ enum Panel {
     guard tutorActive, !busy, panel == nil else { return }
     switch voice.phase {
     case .idle, .speaking: listen()
-    case .preparing, .listening, .transcribing, .waiting: invalidate()
+    case .preparing, .listening, .encoding, .waiting: invalidate()
     }
   }
+  private func offerTyping(_ message: String) {
+    guard tutorActive, panel == nil else { return }
+    show(.ask)
+    warning = message
+  }
   func listen() {
+    guard tutorActive, !busy else { return }
     invalidate(clear: false)
     panel = nil
-    voice.listen(recordOnly: qwenVoice && Classifier.configured)
+    guard Classifier.configured else {
+      offerTyping("千问语音暂不可用，可以打字询问下一步。")
+      return
+    }
+    voice.listen()
   }
   func present(_ next: Hint, pcm: Data? = nil) {
     invalidate()
@@ -383,24 +377,6 @@ enum Panel {
     let next = route == .weChat ? Self.beforeCallAnswer(tag, step: dialStep) : lesson.answer(tag)
     present(next, pcm: pcm)
   }
-  func heard(_ text: String) {
-    guard tutorActive, panel == nil else { return }
-    if let tag = localIntent(text) {
-      answer(tag)
-      return
-    }
-    if route == .weChat {
-      input = text
-      review()
-      return
-    }
-    if let command = localCommand(text) {
-      run(command)
-      return
-    }
-    input = text
-    review()
-  }
   enum LocalCommand { case replay, point, next, resume }
   func localCommand(_ text: String) -> LocalCommand? {
     guard route == .call else { return nil }
@@ -425,23 +401,16 @@ enum Panel {
       present(lesson.guidance ?? lesson.teaching(1))
     }
   }
-  func review() {
-    let q = question(input)
-    guard q.valid else {
-      show(.ask)
-      warning = "请输入 1–120 字，请勿包含号码、邮箱或密码。"
-      return
-    }
-    input = q.question
-    show(.review)
-  }
-  func submit() {
-    let q = question(input)
-    let clip = recording
-    guard tutorActive, panel == .review, clip != nil || q.valid else { return }
+  func submit(recording clip: Data? = nil) {
+    guard tutorActive, panel == (clip == nil ? .ask : nil) else { return }
+    let q = question(clip == nil ? input : "")
     if clip == nil {
-      if let local = localIntent(input) { answer(local); return }
-      if let command = localCommand(input) { run(command); return }
+      guard q.valid else {
+        warning = "请输入 1–120 字，请勿包含号码、邮箱或密码。"
+        return
+      }
+      if let local = localIntent(q.question) { answer(local); return }
+      if let command = localCommand(q.question) { run(command); return }
     }
     invalidate(clear: false)
     panel = nil
@@ -450,6 +419,7 @@ enum Panel {
     let step = route == .weChat ? dialStep : nil
     voice.phase = .waiting
     work = Task { [weak self] in
+      guard !Task.isCancelled else { return }
       let response = await Classifier.classify(q, recording: clip) { tag in
         if let step { return Self.beforeCallAnswer(tag, step: step).line }
         var copy = snapshot

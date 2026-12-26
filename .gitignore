@@ -5,6 +5,3 @@
 **/xcuserdata/
 **/__pycache__/
 validation/.build/
-/SimulatorSpeech/.cache/
-/SimulatorSpeech/whisper.framework/
-/SimulatorSpeech/ggml-base-q5_1.bin

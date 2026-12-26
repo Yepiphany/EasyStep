@@ -227,21 +227,19 @@ function save(){try{localStorage.setItem(db,JSON.stringify(logs));noSave=false}c
 function announce(s){$('#announce').textContent=s}
 function toast(s){clearTimeout(announceTimer);$('#toast').textContent=s;announce(s);announceTimer=setTimeout(()=>$('#toast').textContent='',2600)}
 
-let player=null, speaking=false, listener=null, asking=false, listening=false, listenTimer=0
+let player=null, speaking=false, asking=false, listenTimer=0
 function updateOrb(){
  const orb=$('.tutor')
  if(!orb)return
  orb.classList.toggle('speaking',speaking)
  orb.classList.toggle('asking',asking)
- orb.classList.toggle('listening',listening)
- orb.setAttribute('aria-label',waiting?'正在等回答，点按取消':listening?'正在听，点按取消':asking?'正在准备语音提问，点按取消':'语音助手，点按重听，长按提问')
- orb.dataset.state=waiting?'waiting':listening?'listening':asking?'preparing':speaking?'speaking':'idle'
+ orb.classList.toggle('listening',asking)
+ orb.setAttribute('aria-label',waiting?'正在等回答，点按取消':asking?'模拟收音中，点按取消':'语音助手，点按重听，长按提问')
+ orb.dataset.state=waiting?'waiting':asking?'listening':speaking?'speaking':'idle'
 }
 function stopListening(){
  clearTimeout(listenTimer)
- const active=listener
- listener=null;asking=false;listening=false
- if(active)try{active.abort()}catch{}
+ asking=false
  updateOrb()
 }
 function silence(){
@@ -304,52 +302,16 @@ function guide(){
  const text=hint?.text||guideLine()
  say(text,hint?.level??(r.c?0:3))
 }
-async function askByVoice(){
- if(page!=='sim'||modal||waiting)return
- if(r.c&&!r.high&&!call.acceptHelp){click('help');return}
+// The offline prototype uses a fixed example and never opens a microphone.
+function demoQuestion(){
+ if(page!=='sim'||waiting)return
  silence()
- asking=true;updateOrb()
- const key=speechID
- const valid=()=>key===speechID&&page==='sim'&&!modal
- function unavailable(){
-  if(!valid())return
-  const report=()=>{if(valid())show('help')}
-  if(drag?.held&&!listening)drag.onRelease=report
-  else report()
- }
- try{
-  const SR=window.SpeechRecognition||window.webkitSpeechRecognition
-  if(!SR||!SR.available||!('processLocally' in SR.prototype))return unavailable()
-  const status=await SR.available({langs:['zh-CN'],processLocally:true})
-  if(!valid())return
-  if(status!=='available')return unavailable()
-  const recognition=new SR()
-  recognition.lang='zh-CN';recognition.processLocally=true
-  if(!recognition.processLocally)return unavailable()
-  recognition.continuous=false;recognition.interimResults=false
-  listener=recognition
-  const current=()=>valid()&&listener===recognition
-  recognition.onstart=()=>{if(current()){listening=true;updateOrb()}}
-  recognition.onresult=e=>{
-   if(!current())return
-   const q=e.results[0]?.[0]?.transcript?.trim().slice(0,120)
-   stopListening()
-   if(!q){showHint(0,'没听清，请再说一次。');return}
-   if(/再说一遍|重播|再说一次/.test(q)){guide();return}
-   if(/点哪里|点哪儿|按哪个/.test(q)){teach(3);return}
-   if(/下一步|接下来/.test(q)){teach(2);return}
-   if(/继续练习|继续原任务/.test(q)){r.keep=false;clearHint();draw();guide();return}
-   respond(q)
-  }
-  recognition.onerror=e=>{
-   if(!current())return
-   if(e.error==='no-speech')showHint(0,'没听清，请再说一次。')
-   else unavailable()
-  }
-  recognition.onend=()=>{if(current())showHint(0,'没听清，请再说一次。')}
-  listenTimer=setTimeout(()=>{if(current())showHint(0,'没听清，请再说一次。')},12000)
-  recognition.start()
- }catch{unavailable()}
+ modal='';asking=true;draw()
+ toast('模拟收音，3 秒后自动发送示例问题。点头像取消。')
+ listenTimer=setTimeout(()=>{
+  if(!asking||modal||page!=='sim')return
+  send(examples[0])
+ },3000)
 }
 
 function clearHint(){generation++;clearTimeout(clock);waiting=false;hint=null;promptText='';silence()}
@@ -362,7 +324,7 @@ function begin(t,c,live,scene=''){
  leave();r=fresh(t,c,live);page='sim';newCall()
  if(scene==='mute'){r.mute=true;r.last='mute'}
  if(scene==='rear'){r.on=true;r.seen=r.back=r.motion=true;moving=true}
- if(scene==='wait'){promptText='我想给家人看花，怎么黑了？';modal='confirm'}
+ if(scene==='wait'){send(examples[0]);return}
  draw(true,!!modal);guide()
 }
 function finish(end,go=true){
@@ -445,7 +407,8 @@ scr.addEventListener('pointerdown',e=>{
  p.setPointerCapture(e.pointerId)
  d.timer=setTimeout(()=>{
   if(d!==drag||!p.isConnected||modal||waiting||asking)return
-  d.held=true;askByVoice()
+  d.held=true
+  d.onRelease=()=>{if(p.isConnected&&!modal&&!waiting)click('help')}
  },650)
 })
 scr.addEventListener('pointermove',e=>{
@@ -464,7 +427,6 @@ for(const type of ['pointerup','pointercancel','lostpointercapture'])document.ad
  if(drag.moved||drag.held)skipUntil=performance.now()+400
  $('.tutor')?.classList.remove('dragging')
  const onRelease=type==='pointerup'?drag.onRelease:null
- if(type==='pointercancel'&&drag.held&&asking)silence()
  drag=null
  onRelease?.()
 })
@@ -541,30 +503,20 @@ function sheet(){
  body=`${r.c&&!r.high?'<p class="notice">收到提示后，本次算辅助完成。</p>':''}
  ${hint?.choices||''}
  ${r.on&&r.back&&!r.c&&r.live?(r.motion?btn('move',moving?'手机正在转动':'手机转动较小')+btn('motion','停止检测'):btn('motion','查看手机转动')):''}
- ${r.c&&!r.high&&!call.acceptHelp?btn('askLive',ic('Mic')+'语音提问','primary'):''}
+ ${btn('voice',ic('Mic')+'模拟语音提问','primary')}
  ${item('level1','MessageCircle','刚才怎么了？')}${item('level2','Lightbulb','给我提示')}${item('level3','Pointer','告诉我点哪里')}${btn('ask',ic('MessagesSquare')+'自己提问','soft')}${btn('fixed','直接选问题')}`;break
  case 'fixed':
  head='您想问什么？'
  body=`${failure?'<p class="notice">AI 暂不可用，请直接选问题。</p>':''}${btn('item','给家人看东西','outline')}${btn('keep','保持画面关闭','outline')}${btn('self','切回自己','outline')}${btn('call','挂断了吗？','outline')}${btn('audio','静音了吗？','outline')}${btn('help','换一种帮助')}`;break
  case 'ask':
  head='自己提问';exit='hide'
- body=`<textarea rows="2" id="question" aria-label="您的问题" maxlength="120" placeholder="请勿填写个人信息"></textarea>${btn('review','核对问题','primary')}${btn('voice',ic('Mic')+'模拟语音提问','soft')}<div class="stack examples">${examples.map((s,i)=>btn('ex-'+i,s)).join('')}</div>`;break
- case 'voice':
- head='模拟语音提问';exit='ask';body=`<p class="note">不会开启麦克风。</p>${btn('listen','开始演示','primary')}${btn('voiceDenied','模拟无法转写','outline')}`;break
- case 'listen':
- head='模拟收音中';exit='ask';body=`${btn('spoken','停止并查看文字','primary')}${btn('ask','取消')}`;break
- case 'voiceDenied':
- head='语音识别不可用';exit='help';body=`${btn('ask','打字提问','primary')}${btn('fixed','直接选问题','outline')}`;break
- case 'confirm':
- head='核对问题';exit='ask'
- body=`<p class="note" id="draft"></p><details><summary>查看练习状态</summary><p>${title(r.t)} · ${direction()}${r.on?'':(r.back?'，记住后置':'，记住前置')}<br>${sound()} · ${lastName()}<br>帮助级别 · 解释</p></details>${r.c&&!r.high?'<p class="notice">收到提示后，本次算辅助完成。</p>':''}${btn('send','模拟发送','primary')}${btn('ask','修改问题','outline')}${btn('hide','取消')}`;break
+ body=`<textarea rows="2" id="question" aria-label="您的问题" maxlength="120" placeholder="请勿填写个人信息"></textarea>${btn('send','模拟发送','primary')}${btn('voice',ic('Mic')+'模拟语音提问','soft')}<div class="stack examples">${examples.map((s,i)=>btn('ex-'+i,s)).join('')}</div>`;break
  case 'delete':
  head='清空练习记录？';body=`<p>清空后无法恢复。</p>${btn('erase','确认清空','danger')}${btn('hide','保留记录','outline')}`;break
  }
  return `<section role="dialog" aria-modal="true" class="sheet" aria-labelledby="sheetTitle"><div class="between"><h2 id="sheetTitle">${head}</h2>${['hide','resume'].includes(exit)?btn(exit,ic('X',22),'close','aria-label="关闭"'):btn(exit,ic('ChevronLeft',19)+'返回','text backSheet')}</div>${body}</section>`
 }
 const examples=['想给家人看花，怎么黑了？','我不想让她看见我。','怎么还是我？']
-function lastName(){return ({start:'刚开始',mute:'刚关麦克风',unmute:'刚开麦克风',open:'刚打开画面',close:'刚关闭画面',flip:'刚切换镜头'})[r.last]}
 function draw(top=false,newSheet=false){
  const pos=scr.scrollTop,where=layer.firstElementChild?.scrollTop||0,focus=document.activeElement?.dataset.a
  shell.classList.toggle('big',big)
@@ -573,7 +525,6 @@ function draw(top=false,newSheet=false){
  syncTimer();placeTutor();updateOrb()
  scr.inert=!!modal
  layer.innerHTML=modal?sheet():''
- if($('#draft'))$('#draft').textContent=promptText
  if($('#question'))$('#question').value=promptText
  navPanel()
  scr.scrollTop=top?0:pos
@@ -618,8 +569,8 @@ function respond(q){
  if(/黑|画面|怎么|下一步|点哪|还是我|按了/.test(q)){teach(1,from);return}
  askChoice('您想问画面，还是声音？',[['continue','画面'],['audio','声音'],['clear','先不选']],from)
 }
-function send(){
- const q=promptText;clearHint();modal='';waiting=true;const key=generation
+function send(q){
+ clearHint();modal='';waiting=true;const key=generation
  draw()
  clock=setTimeout(()=>{if(generation!==key||!waiting||page!=='sim')return
  waiting=false
@@ -645,7 +596,7 @@ function click(a){
  }
  if(a.startsWith('again-')){const x=logs[+a.split('-')[1]];pick(x.t,x.c);return}
  if(a.startsWith('level')){teach(+a.slice(-1));return}
- if(a.startsWith('ex-')){promptText=examples[+a.slice(3)];show('confirm');return}
+ if(a.startsWith('ex-')){send(examples[+a.slice(3)]);return}
  if(['video','mute','flip'].includes(a)){
  if(performance.now()<lock&&lastAction===a)return
  if(!r.on&&a==='flip')return
@@ -662,13 +613,12 @@ function click(a){
  draw();announce(a==='mute'?sound():direction());if(!r.c)guide();return
  }
  switch(a){
- case 'options':case 'challenge':case 'delete':case 'source':case 'deny':case 'fault':case 'exit':case 'listen':case 'voiceDenied':show(a);break
+ case 'options':case 'challenge':case 'delete':case 'source':case 'deny':case 'fault':case 'exit':show(a);break
  case 't1':case 't2':case 'c1':case 'c2':pick(+a.slice(1),a[0]==='c');break
  case 'live':show('permit');break
  case 'sample':case 'allow':begin(pending.t,pending.c,a==='allow');break
  case 'hide':hide();break
  case 'replay':if(performance.now()>=skipUntil){if(asking)silence();else guide()}break
- case 'askLive':modal='';call.acceptHelp=true;draw();askByVoice();break
  case 'swap':call.swap=!call.swap;draw();announce(call.swap?'自己的画面已放大':'自己的画面已缩小');break
  case 'speaker':call.speaker=!call.speaker;draw();announce(call.speaker?'扬声器已开':'扬声器已关');break
  case 'effect':call.blur=!call.blur;draw();announce(call.blur?'已切换模拟背景':'已恢复背景');break
@@ -693,14 +643,12 @@ function click(a){
  case 'audio':showHint(1,`${sound()}，画面不受影响。`,'',btn('soundHelp','开关麦克风')+btn('clear','知道了'));break
  case 'soundHelp':showHint(3,`请点“${r.mute?'麦克风已关':'麦克风已开'}”。`,'mute');break
  case 'ask':show('ask');break
- case 'voice':promptText=$('#question').value;show('voice');break
- case 'spoken':promptText=examples[0];show('confirm');break
- case 'review':{
+ case 'voice':demoQuestion();break
+ case 'send':{
  let q=$('#question').value.trim()
  if(!q){toast('请填写或选择问题。');break}
  if(/\d{4,}|@/.test(q.normalize('NFKC').replace(/[\s-]/g,''))){toast('请删去号码或邮箱。');break}
- promptText=q;show('confirm');break}
- case 'send':send();break
+ send(q);break}
  case 'other':r.other=!r.other;if(!fixture){logs=logs.map(x=>x.id===r.id?{...r}:x);save()}draw();break
  case 'erase':logs=[];save();modal='';draw(true);toast(noSave?'当前列表已清空，浏览器未能保存变更。':'练习记录已清空');break
  }

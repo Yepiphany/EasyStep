@@ -31,8 +31,6 @@
     INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
     INFOPLIST_KEY_NSCameraUsageDescription = "在本机验证前后镜头与画面开关。画面不会保存或发送。";
     INFOPLIST_KEY_NSMotionUsageDescription = "在后置预览时测量手机晃动，仅在本机显示。";
-    INFOPLIST_KEY_NSMicrophoneUsageDescription = "仅在主动试说时采集问题供本机转写。";
-    INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "验证本机中文语音转写，不上传录音。";
 }; name = Debug; };
   AA0000000000000000000017 = {isa = XCBuildConfiguration; buildSettings = {
     PRODUCT_BUNDLE_IDENTIFIER = org.easystep.traininglab.p5ios;
@@ -47,8 +45,6 @@
     INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
     INFOPLIST_KEY_NSCameraUsageDescription = "在本机验证前后镜头与画面开关。画面不会保存或发送。";
     INFOPLIST_KEY_NSMotionUsageDescription = "在后置预览时测量手机晃动，仅在本机显示。";
-    INFOPLIST_KEY_NSMicrophoneUsageDescription = "仅在主动试说时采集问题供本机转写。";
-    INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "验证本机中文语音转写，不上传录音。";
 }; name = Release; };
  };
  rootObject = AA0000000000000000000001;

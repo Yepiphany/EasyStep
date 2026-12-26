@@ -8,7 +8,7 @@
   AA0000000000000000000002 = {isa = XCConfigurationList; buildConfigurations = (AA0000000000000000000006, AA0000000000000000000007,); defaultConfigurationName = Release; };
   AA0000000000000000000003 = {isa = PBXGroup; children = (AA0000000000000000000008, BB0000000000000000000002, AA0000000000000000000004,); sourceTree = "<group>"; };
   AA0000000000000000000004 = {isa = PBXGroup; children = (AA0000000000000000000009, BB0000000000000000000003,); name = Products; sourceTree = "<group>"; };
-  AA0000000000000000000005 = {isa = PBXNativeTarget; buildConfigurationList = AA0000000000000000000010; buildPhases = (AA0000000000000000000011,AA0000000000000000000012,AA0000000000000000000013,AA0000000000000000000014,); buildRules = (); dependencies = (); fileSystemSynchronizedGroups = (AA0000000000000000000008,); name = EasyStep; productName = EasyStep; productReference = AA0000000000000000000009; productType = "com.apple.product-type.application"; };
+  AA0000000000000000000005 = {isa = PBXNativeTarget; buildConfigurationList = AA0000000000000000000010; buildPhases = (AA0000000000000000000011,AA0000000000000000000012,AA0000000000000000000013,); buildRules = (); dependencies = (); fileSystemSynchronizedGroups = (AA0000000000000000000008,); name = EasyStep; productName = EasyStep; productReference = AA0000000000000000000009; productType = "com.apple.product-type.application"; };
   AA0000000000000000000006 = {isa = XCBuildConfiguration; buildSettings = { CLANG_ENABLE_MODULES = YES; SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)"; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; SDKROOT = iphoneos; IPHONEOS_DEPLOYMENT_TARGET = 17.0; SWIFT_VERSION = 5.0; }; name = Debug; };
   AA0000000000000000000007 = {isa = XCBuildConfiguration; buildSettings = { CLANG_ENABLE_MODULES = YES; SDKROOT = iphoneos; IPHONEOS_DEPLOYMENT_TARGET = 17.0; SWIFT_VERSION = 5.0; }; name = Release; };
   AA0000000000000000000008 = {isa = PBXFileSystemSynchronizedRootGroup; path = EasyStep; sourceTree = "<group>"; };
@@ -18,7 +18,6 @@
   AA0000000000000000000012 = {isa = PBXResourcesBuildPhase; files = (); };
 
   AA0000000000000000000013 = {isa = PBXShellScriptBuildPhase; alwaysOutOfDate = 1; name = "Bundle private model configuration"; files = (); shellPath = /bin/sh; shellScript = "/bin/sh \"$SRCROOT/scripts/bundle-config.sh\""; outputPaths = ("$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/.env",); };
-  AA0000000000000000000014 = {isa = PBXShellScriptBuildPhase; alwaysOutOfDate = 1; name = "Bundle optional simulator speech model"; files = (); shellPath = /bin/sh; shellScript = "/bin/sh \"$SRCROOT/scripts/bundle-simulator-speech.sh\""; };
   BB0000000000000000000001 = {isa = PBXNativeTarget; buildConfigurationList = BB0000000000000000000004; buildPhases = (BB0000000000000000000005,); buildRules = (); dependencies = (BB0000000000000000000008,); fileSystemSynchronizedGroups = (BB0000000000000000000002,); name = EasyStepTests; productName = EasyStepTests; productReference = BB0000000000000000000003; productType = "com.apple.product-type.bundle.ui-testing"; };
   BB0000000000000000000002 = {isa = PBXFileSystemSynchronizedRootGroup; path = EasyStepTests; sourceTree = "<group>"; };
   BB0000000000000000000003 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = EasyStepTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -33,8 +32,6 @@
     PRODUCT_NAME = "$(TARGET_NAME)";
     TARGETED_DEVICE_FAMILY = 1;
     CODE_SIGN_STYLE = Automatic;
-    "FRAMEWORK_SEARCH_PATHS[sdk=iphonesimulator*]" = "$(inherited) \"$(SRCROOT)/SimulatorSpeech\"";
-    "LD_RUNPATH_SEARCH_PATHS[sdk=iphonesimulator*]" = "$(inherited) @executable_path/Frameworks";
     ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
     ENABLE_USER_SCRIPT_SANDBOXING = NO;
     INFOPLIST_KEY_CFBundleDisplayName = "自己点一次";
@@ -46,16 +43,13 @@
     INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
     INFOPLIST_KEY_NSCameraUsageDescription = "用于切换本机前后摄像头，画面只在此设备显示，不保存或发送。";
     INFOPLIST_KEY_NSMotionUsageDescription = "在后置预览时测量手机晃动，仅在本机显示。";
-    INFOPLIST_KEY_NSMicrophoneUsageDescription = "点头像后录制问题。默认在本机转写，选择千问语音并确认后才上传本次录音。";
-    INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "在本机把问题转成文字，录音不会上传。";
+    INFOPLIST_KEY_NSMicrophoneUsageDescription = "点小栗头像开始录音。说完后自动将这段语音和练习状态发给阿里云千问，不发送画面。";
 }; name = Debug; };
   AA0000000000000000000017 = {isa = XCBuildConfiguration; buildSettings = {
     PRODUCT_BUNDLE_IDENTIFIER = org.easystep.selfpractice;
     PRODUCT_NAME = "$(TARGET_NAME)";
     TARGETED_DEVICE_FAMILY = 1;
     CODE_SIGN_STYLE = Automatic;
-    "FRAMEWORK_SEARCH_PATHS[sdk=iphonesimulator*]" = "$(inherited) \"$(SRCROOT)/SimulatorSpeech\"";
-    "LD_RUNPATH_SEARCH_PATHS[sdk=iphonesimulator*]" = "$(inherited) @executable_path/Frameworks";
     ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
     ENABLE_USER_SCRIPT_SANDBOXING = NO;
     INFOPLIST_KEY_CFBundleDisplayName = "自己点一次";
@@ -67,8 +61,7 @@
     INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
     INFOPLIST_KEY_NSCameraUsageDescription = "用于切换本机前后摄像头，画面只在此设备显示，不保存或发送。";
     INFOPLIST_KEY_NSMotionUsageDescription = "在后置预览时测量手机晃动，仅在本机显示。";
-    INFOPLIST_KEY_NSMicrophoneUsageDescription = "点头像后录制问题。默认在本机转写，选择千问语音并确认后才上传本次录音。";
-    INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "在本机把问题转成文字，录音不会上传。";
+    INFOPLIST_KEY_NSMicrophoneUsageDescription = "点小栗头像开始录音。说完后自动将这段语音和练习状态发给阿里云千问，不发送画面。";
 }; name = Release; };
  };
  rootObject = AA0000000000000000000001;

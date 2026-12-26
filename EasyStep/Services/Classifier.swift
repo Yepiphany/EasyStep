@@ -29,15 +29,26 @@ enum Classifier {
     return URLSession(configuration: c, delegate: NoRedirects(), delegateQueue: nil)
   }()
 
-  static var configured: Bool { QwenConfiguration.credential != nil }
+  #if DEBUG
+    private static var simulated: Bool {
+      CommandLine.arguments.contains("-isolated") && !CommandLine.arguments.contains("-liveModel")
+    }
+  #endif
 
-  /// One push-to-talk session per confirmed question. Never share history across lessons.
+  static var configured: Bool {
+    #if DEBUG
+      if simulated { return true }
+    #endif
+    return QwenConfiguration.credential != nil
+  }
+
+  /// One push-to-talk session per question. Never share history across lessons.
   static func classify(
     _ question: Question, recording: Data? = nil,
     spokenLine: @escaping @Sendable (Intent) -> String
   ) async -> Response {
     #if DEBUG
-      if CommandLine.arguments.contains("-isolated") && !CommandLine.arguments.contains("-liveModel") {
+      if simulated {
         try? await Task.sleep(for: .seconds(5))
         return .failure(.timeout)
       }
@@ -163,7 +174,7 @@ private struct QwenSession {
       q.question = "以本轮用户语音为准"
       let state = String(decoding: try JSONEncoder().encode(q), as: UTF8.self)
       try await configure(prompt + "\n当前状态为\(state)。按本轮语音识别意图，只返回 JSON。")
-      // PCM16 little-endian, mono 16 kHz. Only the explicitly confirmed clip is sent.
+      // PCM16 little-endian, mono 16 kHz. Only send this turn's recording.
       for offset in stride(from: 0, to: recording.count, by: 6400) {
         let chunk = recording[offset..<min(offset + 6400, recording.count)]
         try await send(["type": "input_audio_buffer.append", "audio": chunk.base64EncodedString()])

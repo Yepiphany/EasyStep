@@ -10,13 +10,11 @@ p.on('pageerror',e=>{throw e})
 async function holdAssistant(){
  await p.locator('.tutor').hover()
  await p.mouse.down()
- try{await p.waitForFunction(()=>asking||modal==='help')}finally{await p.mouse.up()}
+ try{await p.waitForFunction(()=>drag?.held)}finally{await p.mouse.up()}
  await p.waitForSelector('#layer [role="dialog"]')
 }
 const a=x=>x==='hold'?holdAssistant():p.locator('[data-a="'+x+'"]:visible').first().click()
 const size=(width,height)=>p.setViewportSize({width,height})
-// Exercise the assistant fallback without asking for microphone access.
-await p.addInitScript(()=>{window.SpeechRecognition=class UnsupportedRecognition{}})
 await p.goto(url)
 await size(390,844)
 const wait=(ms=430)=>p.waitForTimeout(ms),seq=async(s)=>{for(const x of s.split(' '))if(x.startsWith('~'))await wait(+x.slice(1));else await a(x)}
@@ -62,18 +60,18 @@ await seq('again-0 live allow hold level3 pause resume');await check('pause',x=>
 await seq('video flip ~430 flip nav-history');await check('assisted count',x=>x.source.includes('0 / 2'))
 await seq('delete hide');await check('cancel delete',x=>x.logs.length===3)
 await seq('delete erase');await p.reload();await check('clear',x=>x.logs.length===0)
-await seq('challenge c2 sample hold ask ex-0 send video ~460 video ~1800');await check('stale A-B-A',x=>!x.r.on&&!x.help&&!x.waiting&&!x.r.high)
-await seq('hold ask ex-1 send ~1830');await audioReady();await check('privacy clarify',x=>x.help.includes('关着')&&!x.r.on&&x.r.high===1)
+await seq('challenge c2 sample hold ask ex-0 video ~460 video ~1800');await check('stale A-B-A',x=>!x.r.on&&!x.help&&!x.waiting&&!x.r.high)
+await seq('hold ask ex-1 ~1830');await audioReady();await check('privacy clarify',x=>x.help.includes('关着')&&!x.r.on&&x.r.high===1)
 await seq('hold keep hold level3');await check('keep closed',x=>x.help.includes('保持这样')&&!x.mark)
 await seq('hold continue hold level2 hold level3');await check('resume teaching',x=>x.mark==='video')
 await seq('hang');await check('hang',x=>x.r.end==='hang'&&x.logs.length===1)
-await seq('nav-home options offline hide challenge c2 sample hold ask ex-0 send ~650');await check('offline',x=>x.modal==='fixed'&&!x.r.high)
+await seq('nav-home options offline hide challenge c2 sample hold ask ex-0 ~650');await check('offline',x=>x.modal==='fixed'&&!x.r.high)
 await seq('item');await audioReady();await seq('video flip ~420 flip');await check('local fallback',x=>x.r.high===1&&x.r.end==='done')
 await seq('nav-home options offline hide t2 live allow video flip hold motion move');await check('motion',x=>x.layer.includes('较小'))
 await seq('hide video hold');await check('motion stops',x=>!x.layer.includes('较小')&&!x.r.on)
 await seq('hide pause fault fallback');await audioReady();await check('sample restart',x=>x.logs[0].end==='limited'&&!x.r.live&&!x.r.seen&&!x.r.on)
-await seq('hold ask');await p.fill('#question','138 0000 0000');await a('review');await check('sensitive blocked',x=>x.modal==='ask'&&!x.waiting)
-await seq('voice listen spoken ask hide');await check('voice cancel',x=>x.r.high===3&&!x.waiting)
+await seq('hold ask');await p.fill('#question','138 0000 0000');await a('send');await check('sensitive blocked',x=>x.modal==='ask'&&!x.waiting)
+await seq('voice ~600 replay');await check('voice cancel',x=>x.r.high===3&&!x.waiting)
 await seq('pause restart');await audioReady();await check('restart',x=>x.logs[0].end==='restart'&&x.r.high===3)
 await seq('pause exit change');await check('goal changed',x=>x.page==='home'&&x.logs[0].end==='changed')
 await size(320,640);await seq('options big hide');await check('big home',x=>!x.over.length)
@@ -83,9 +81,9 @@ await seq('nav-history');await check('big records',x=>!x.over.length)
 await p.reload();await check('persist',x=>x.logs[0].end==='done')
 
 await size(390,844);await seq('challenge c2 sample hold ask')
-await p.fill('#question','我的号码１３８－００００－００００');await a('review');await check('fullwidth number blocked',x=>x.modal==='ask')
-await seq('ex-1 send');await checkPlus();await seq('cancelWait ~1800');await check('cancel wait',x=>!x.help&&!x.r.high)
-await seq('hold ask ex-1 send ~1800');await check('privacy buttons fit',x=>!!x.help&&!x.over.length)
+await p.fill('#question','我的号码１３８－００００－００００');await a('send');await check('fullwidth number blocked',x=>x.modal==='ask')
+await seq('ex-1');await checkPlus();await seq('cancelWait ~1800');await check('cancel wait',x=>!x.help&&!x.r.high)
+await seq('hold ask ex-1 ~1800');await check('privacy buttons fit',x=>!!x.help&&!x.over.length)
 if(await p.evaluate(()=>document.querySelector('.footActions').getBoundingClientRect().bottom>844))throw Error('foot clipped')
 await seq('hold item video flip ~450 flip nav-home options scene-rear');await check('rear scene',x=>x.r.live&&x.r.motion&&x.r.back&&x.page==='sim')
 await seq('pause exit stop options scene-challenge hold hide video flip ~425 flip');await check('scene challenge',x=>x.page==='result'&&x.r.high===0&&x.r.c)
@@ -100,40 +98,14 @@ async function verify(label,test){
 const orb=p.locator('.tutor')
 const until=state=>p.waitForSelector('.tutor[data-state="'+state+'"]')
 async function pressToAsk(){
- await orb.hover()
- await p.mouse.down()
- try{await until('preparing')}finally{await p.mouse.up()}
-}
-// Supply local recognition callbacks only. No microphone access.
-async function mockSpeech(){
- await p.evaluate(()=>{
-  window.SpeechRecognition=class LocalRecognition{
-   static async available(opts){
-    if(!opts.processLocally||opts.langs[0]!=='zh-CN')throw Error('Expected offline Mandarin')
-    return 'available'
-   }
-   set processLocally(v){this.local=v}
-   get processLocally(){return this.local}
-   start(){
-    if(!this.local||this.lang!=='zh-CN')throw Error('Expected local recognition')
-    window.rec=this
-   }
-   abort(){this.aborted=true}
-  }
- })
-}
-async function beginListening(){
- await p.waitForFunction(()=>window.rec===listener&&!!listener)
- await p.evaluate(()=>rec.onstart())
+ await seq('hold voice')
  await until('listening')
 }
-const answer=text=>p.evaluate(q=>rec.onresult({results:[[{transcript:q}]]}),text)
 async function dragOrb(x,y){
  await orb.hover();await p.mouse.down()
  await p.mouse.move(x,y,{steps:8});await p.mouse.up()
 }
 await p.reload()
-await mockSpeech()
 await seq('t1 sample')
 await until('speaking')
 await verify('blue ring and one sentence',()=>{
@@ -154,33 +126,27 @@ await verify('drag respects controls',()=>{
 })
 await a('replay');await until('speaking')
 await pressToAsk()
-await verify('green on hold, no premature mic badge',()=>!speaking&&!player&&asking&&!listening&&
- getComputedStyle($('.tutor'),'::after').outlineColor==='rgb(37, 232, 121)'&&getComputedStyle($('.micBadge')).display==='none')
-await beginListening()
-await verify('green while listening',()=>listening&&rec.local&&getComputedStyle($('.micBadge')).display==='grid'&&
+await verify('green during simulated question',()=>!speaking&&!player&&asking&&getComputedStyle($('.micBadge')).display==='grid'&&
  getComputedStyle($('.tutor'),'::after').outlineColor==='rgb(37, 232, 121)'&&!$('.tutor').innerText)
-await answer('请告诉我点哪里');await until('speaking')
-await verify('green to blue on answer',()=>rec.aborted&&!asking&&!listening&&hint.mark==='flip'&&
- !!$('.flip.lit')&&getComputedStyle($('.tutor'),'::after').outlineColor==='rgb(53, 157, 255)')
+await until('waiting')
+await until('speaking')
+await verify('blue on answer',()=>!asking&&!!hint&&getComputedStyle($('.tutor'),'::after').outlineColor==='rgb(53, 157, 255)')
 await p.evaluate(()=>window.instances=[player])
 for(let i=0;i<2;i++){await a('replay');await until('speaking');await p.evaluate(()=>instances.push(player))}
 await verify('repeated taps restart the same audio',()=>new Set(instances).size===3&&
  instances.every(a=>a.src===player.src)&&instances.slice(0,-1).every(a=>a.paused)&&!player.paused)
 await p.evaluate(()=>{player.currentTime=player.duration-.1});await until('idle')
 await verify('silent after playback',()=>!speaking&&!asking&&getComputedStyle($('.tutor'),'::after').content==='none')
-await pressToAsk();await beginListening();await a('replay');await answer('下一步')
-await verify('cancel ignores late transcript',()=>rec.aborted&&!asking&&!speaking&&hint.level===3)
-await pressToAsk();await beginListening();await a('pause');await answer('下一步')
-await verify('pause aborts listener',()=>rec.aborted&&!listener&&!player&&!hint&&modal==='pause')
-await a('resume');await pressToAsk();await beginListening()
-await p.evaluate(()=>rec.onerror({error:'not-allowed'}))
-await verify('mic denied, offer local choices',()=>modal==='help'&&!asking&&!listener&&!!layer.querySelector('[data-a="fixed"]')&&!!layer.querySelector('[data-a="ask"]'))
-await a('hide')
+await pressToAsk();await wait(500);await a('replay')
+await verify('cancel simulated question',()=>!asking&&!waiting&&!speaking)
+await pressToAsk();await a('pause')
+await verify('pause stops voice demo',()=>!asking&&!waiting&&!player&&!hint&&modal==='pause')
+await a('resume')
 await p.emulateMedia({reducedMotion:'reduce'})
 await a('replay');await until('speaking')
 await verify('reduced motion keeps ring',()=>getComputedStyle($('.tutor'),'::after').animationName==='none'&&getComputedStyle($('.tutor')).outlineStyle==='solid')
 await p.emulateMedia({reducedMotion:'no-preference'})
-await seq('pause exit stop options scene-wait send')
+await seq('pause exit stop options scene-wait')
 await checkPlus()
 await verify('cancel waits on avatar only',()=>waiting&&$('.tutor').dataset.a==='cancelWait'&&$('.tutor').dataset.state==='waiting'&&
  document.querySelectorAll('[data-a="cancelWait"]').length===1&&!$('.callTop [data-a="help"]'))
@@ -219,7 +185,7 @@ if(process.argv.includes('--previews')){
  await size(390,844)
  await p.goto('about:blank');await p.goto(url)
  await p.evaluate(()=>localStorage.removeItem(db))
- await p.reload();await mockSpeech()
+ await p.reload()
  const brand=await p.locator('#rail .brand').innerHTML()
  const layout=await p.locator('style').innerText()
  const summary=[],examples=[]
@@ -241,9 +207,9 @@ if(process.argv.includes('--previews')){
  await seq('nav-home t1 sample swap')
  await until('speaking');await p.evaluate(()=>{player.currentTime=player.duration-.1})
  await capture(examples,'等待操作','idle')
- await pressToAsk();await beginListening()
+ await pressToAsk()
  await capture(examples,'长按提问','listening')
- await answer('请告诉我点哪里')
+ await until('waiting')
  await capture(examples,'语音回答','speaking')
  await a('flip')
  await capture(examples,'切换镜头','speaking')
@@ -259,7 +225,7 @@ if(process.argv.includes('--previews')){
    .grid span{font-weight:600;font-size:17px;color:#006b57;letter-spacing:1px;margin-right:10px}
    .grid img{display:block;width:390px;height:844px;border-radius:32px;box-shadow:0 8px 38px #1c493c14,0 0 0 1px #d1e2d9}
    </style><header class="mast"><div class="brand">${brand}</div><b>${name}</b>
-   <small>${name==='教学反馈'?'模拟语音识别　·　':''}v${version}</small></header>
+   <small>${name==='教学反馈'?'模拟语音提问　·　':''}v${version}</small></header>
    <div class="grid">${frames.map(({label,src},i)=>`<div><h2><span>0${i+1}</span>${label}</h2><img src="${src}" alt="${label}"></div>`).join('')}</div></html>`)
   assert.ok(await gallery.evaluate(()=>[...document.images].every(img=>img.naturalWidth===390&&img.getBoundingClientRect().bottom<=innerHeight)))
   await gallery.screenshot({path:require('path').join(__dirname,name+'.png')})
