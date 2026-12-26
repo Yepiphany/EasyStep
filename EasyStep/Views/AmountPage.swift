@@ -43,25 +43,36 @@ struct AmountPage: View {
           }.padding(.horizontal, 28).padding(.top, g.size.height > 650 ? 30 : 15)
             .background(
               Color.white, in: UnevenRoundedRectangle(topLeadingRadius: 14, topTrailingRadius: 14))
-          if !confirming { keyboard.transition(.move(edge: .bottom)) }
+          if !confirming {
+            AmountKeyboard(
+              title: "付款", color: .wePay, enabled: payment.canPay,
+              onKey: app.amountKey, submit: { app.payStep(.pay) }
+            )
+            .transition(.move(edge: .bottom))
+          }
         }
         .background(Color.payCanvas.ignoresSafeArea())
         .allowsHitTesting(!confirming).accessibilityHidden(confirming)
         if confirming {
-          Color.black.opacity(0.48).ignoresSafeArea().transition(.opacity)
-            .onTapGesture { app.payStep(.back) }.accessibilityHidden(true)
-          confirmation.frame(height: min(442, g.size.height * 0.67))
-            .background {
-              UnevenRoundedRectangle(topLeadingRadius: 14, topTrailingRadius: 14)
-                .fill(Color.white).ignoresSafeArea(edges: .bottom)
-            }
-            .transition(.move(edge: .bottom))
+          PracticeCheckout(
+            title: "付款给" + PaymentLesson.recipient, amount: payment.formattedAmount,
+            processing: payment.step == .processing, close: { app.payStep(.back) },
+            submit: { app.payStep(.confirm) })
         }
       }
     }
   }
+}
 
-  private var keyboard: some View {
+struct AmountKeyboard: View {
+  let title: String
+  let color: Color
+  let enabled: Bool
+  let onKey: (String) -> Void
+  let submit: () -> Void
+  @Environment(Practice.self) private var app
+
+  var body: some View {
     HStack(spacing: 8) {
       VStack(spacing: 8) {
         HStack(spacing: 8) {
@@ -88,14 +99,12 @@ struct AmountPage: View {
       }
       VStack(spacing: 8) {
         digit("delete")
-        Button {
-          app.payStep(.pay)
-        } label: {
-          Text("付款").fontWeight(.medium).foregroundStyle(.white)
+        Button(action: submit) {
+          Text(title).fontWeight(.medium).foregroundStyle(.white)
             .frame(maxWidth: .infinity).frame(height: 160)
-            .background(Color.wePay.opacity(payment.canPay ? 1 : 0.4), in: .rect(cornerRadius: 5))
-            .overlay { if payment.canPay { DialHighlight(radius: 6).padding(-2) } }
-        }.disabled(!payment.canPay).accessibilityIdentifier("pay")
+            .background(color.opacity(enabled ? 1 : 0.4), in: .rect(cornerRadius: 5))
+            .overlay { if enabled { DialHighlight(radius: 6).padding(-2) } }
+        }.disabled(!enabled).accessibilityIdentifier("pay")
       }.frame(width: app.large ? 89 : 84)
     }
     .buttonStyle(PaymentPress()).padding(8)
@@ -105,7 +114,7 @@ struct AmountPage: View {
 
   private func digit(_ key: String) -> some View {
     Button {
-      app.amountKey(key)
+      onKey(key)
     } label: {
       Group {
         if key == "delete" {
@@ -119,13 +128,38 @@ struct AmountPage: View {
     .accessibilityLabel(key == "delete" ? "退格" : key == "." ? "小数点" : key)
     .accessibilityIdentifier("key-" + key)
   }
+}
+
+struct PracticeCheckout: View {
+  let title: String
+  let amount: String
+  let processing: Bool
+  let close: () -> Void
+  let submit: () -> Void
+
+  static func height(in size: CGSize) -> CGFloat { min(442, size.height * 0.67) }
+
+  var body: some View {
+    GeometryReader { g in
+      ZStack(alignment: .bottom) {
+        Color.black.opacity(0.48).ignoresSafeArea().transition(.opacity)
+          .onTapGesture { if !processing { close() } }.accessibilityHidden(true)
+        confirmation.frame(height: Self.height(in: g.size))
+          .background {
+            UnevenRoundedRectangle(topLeadingRadius: 14, topTrailingRadius: 14)
+              .fill(Color.white).ignoresSafeArea(edges: .bottom)
+          }
+          .transition(.move(edge: .bottom))
+      }
+    }
+  }
 
   private var confirmation: some View {
     VStack(spacing: 0) {
       HStack {
-        if payment.step == .confirm {
+        if !processing {
           Button {
-            app.payStep(.back)
+            close()
           } label: {
             Image(systemName: "xmark").frame(width: 48, height: 48).contentShape(Rectangle())
           }.accessibilityLabel("关闭").accessibilityIdentifier("closePayment")
@@ -133,15 +167,15 @@ struct AmountPage: View {
         Spacer()
         Text("模拟支付").fontWeight(.medium).foregroundStyle(Color.pine)
       }.padding(.trailing, 18).frame(height: 54)
-      Text(verbatim: "付款给" + PaymentLesson.recipient)
-      Text("¥ \(payment.formattedAmount)").font(.system(size: 39, weight: .medium))
+      Text(verbatim: title)
+      Text("¥ \(amount)").font(.system(size: 39, weight: .medium))
         .lineLimit(1).minimumScaleFactor(0.55).padding(.vertical, 8)
       Spacer()
-      if payment.step == .confirm {
+      if !processing {
         WalletRow(preferred: false).padding(.horizontal, 22)
         Spacer()
         Button {
-          app.payStep(.confirm)
+          submit()
         } label: {
           Text("支付").fontWeight(.medium).foregroundStyle(.white).frame(width: 182, height: 48)
             .background(Color.wePay, in: .rect(cornerRadius: 6))

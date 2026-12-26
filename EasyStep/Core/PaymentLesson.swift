@@ -18,30 +18,14 @@ struct PaymentLesson {
 
   let kind: Kind
   private(set) var step: Step = .inbox
-  private(set) var amount = ""
-
-  var canPay: Bool { amount.contains { "123456789".contains($0) } }
-  var formattedAmount: String {
-    let parts = amount.components(separatedBy: ".")
-    let fraction = parts.count > 1 ? parts[1] : ""
-    return (parts[0].isEmpty ? "0" : parts[0]) + "." + (fraction + "00").prefix(2)
-  }
+  private var input = PracticeAmount()
+  var amount: String { input.amount }
+  var canPay: Bool { input.isPositive }
+  var formattedAmount: String { input.formatted }
 
   mutating func enter(_ key: String) {
     guard step == .amount else { return }
-    if key == "delete" {
-      if !amount.isEmpty { amount.removeLast() }
-    } else if key == "." {
-      if !amount.contains(".") { amount = amount.isEmpty ? "0." : amount + "." }
-    } else if key.count == 1 && "0123456789".contains(key) {
-      if let dot = amount.firstIndex(of: ".") {
-        guard amount[dot...].count < 3 else { return }
-      } else {
-        guard amount.count < 5 else { return }
-        if amount == "0" { amount = "" }
-      }
-      amount += key
-    }
+    input.enter(key)
   }
 
   @discardableResult
@@ -60,7 +44,7 @@ struct PaymentLesson {
     case (.returned, .settle): step = .complete
     case (.confirm, .back): step = .amount
     case (.menu, .back), (.scanning, .back), (.amount, .back), (.warning, .back), (.code, .back):
-      amount = ""
+      input = PracticeAmount()
       step = .inbox
     default: return false
     }

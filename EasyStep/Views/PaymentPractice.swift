@@ -64,7 +64,7 @@ struct PaymentPractice: View {
       case .warning: tutorArea(top: min(484, h - 198), bottom: 14)
       case .code: tutorArea(top: min(328, h - 280), bottom: 82)
       case .amount: tutorArea(top: min(305, h - 429), bottom: 240)
-      case .confirm: tutorArea(top: max(0, min(143, h - 650)), bottom: min(442, h * 0.67))
+      case .confirm: tutorArea(top: max(0, min(143, h - 650)), bottom: PracticeCheckout.height(in: g.size))
       case .receipt: tutorArea(top: h * 0.45, bottom: 128)
       default: EmptyView()
       }
