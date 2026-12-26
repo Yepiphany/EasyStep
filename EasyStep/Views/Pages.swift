@@ -66,6 +66,8 @@ private struct PracticeCard: View {
   private var style: (title: String, artwork: String, text: Color, accent: Color, background: Color)
   {
     switch topic {
+    case .dial:
+      (topic.name, "StartCall", Color(rgb: 0x163F64), Color(rgb: 0x246395), Color(rgb: 0xDDEFFE))
     case .flip:
       ("给家人看花", "Flowers", .ink, .pine, Color(rgb: 0xDCF1E6))
     case .recover:
@@ -79,13 +81,13 @@ private struct PracticeCard: View {
     Button {
       app.choose(topic)
     } label: {
-      VStack(alignment: .leading, spacing: 14) {
+      VStack(alignment: .leading, spacing: 10) {
         Text(style.title).font(.title2.bold()).foregroundStyle(style.text)
         Image(systemName: "arrow.right").font(.title2.weight(.semibold))
           .foregroundStyle(.white).frame(width: 48, height: 48)
           .background(style.accent, in: .circle).accessibilityHidden(true)
       }
-      .padding(.horizontal, 20).padding(.vertical, 12)
+      .padding(.horizontal, 20).padding(.vertical, 10)
       .frame(maxWidth: .infinity, minHeight: height, alignment: .leading)
       .background(alignment: .bottomTrailing) {
         if !size.isAccessibilitySize {
@@ -117,7 +119,7 @@ struct Home: View {
         )
         .accessibilityIdentifier("homeTitle")
         ForEach(Topic.allCases, id: \.self) { topic in
-          PracticeCard(topic: topic, height: max(120, min(192, (g.size.height - 270) / 3)))
+          PracticeCard(topic: topic, height: max(110, min(160, (g.size.height - 264) / CGFloat(Topic.allCases.count))))
         }
         Spacer(minLength: 0)
         HStack {

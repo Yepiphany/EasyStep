@@ -71,8 +71,22 @@ import Foundation
       practice.notePreference("继续练习")
       precondition(practice.target == .camera)
     }
+    precondition(Topic.allCases == [.dial, .flip, .recover, .free])
+    precondition(Topic.allCases.filter(\.startsInCall) == [.flip, .recover])
+    let connected = Lesson(.dial)
+    precondition(connected.completed && !connected.live && connected.target == nil)
+    let call = TutorContext(lesson: connected, swapped: false, speaker: true,
+                            effect: false, lastAction: nil)
+    precondition(call.target == nil && call.controls != nil)
+    var recovery = Lesson(.recover)
+    recovery.setSource(live: true)
+    precondition(recovery.live && !recovery.on)
+    recovery.apply(.camera)
+    recovery.apply(.flip)
+    recovery.setSource(live: false)
+    precondition(!recovery.live && recovery.rear && !recovery.completed)
     let steps: [DialStep] = [.inbox, .chat, .tools, .confirm]
-    precondition(Set(steps.map { TutorContext(topic: .recover, step: $0).target }).count == 4)
+    precondition(Set(steps.map { TutorContext(topic: .dial, step: $0).target }).count == 4)
     var free = Lesson(.free)
     for action in [Control.flip, .flip, .flip, .camera, .mic, .camera, .flip] {
       free.apply(action)

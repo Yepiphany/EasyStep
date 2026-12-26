@@ -1,7 +1,10 @@
 import AVFoundation
 import UIKit
 
-enum OrbPhase { case idle, guiding, preparing, listening, encoding, waiting, speaking }
+enum OrbPhase {
+  case idle, guiding, preparing, listening, encoding, waiting, speaking
+  var showsControls: Bool { self == .listening || self == .encoding || self == .waiting }
+}
 
 @MainActor @Observable
 final class Voice: NSObject {

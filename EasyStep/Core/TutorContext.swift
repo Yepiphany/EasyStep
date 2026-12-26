@@ -55,21 +55,23 @@ struct TutorContext: Encodable {
   var lastAction: String?
   var keepCameraOff: Bool?
 
-  init(topic: Topic, step: DialStep, choosingSource: Bool = false) {
+  init(topic: Topic, step: DialStep) {
     task = topic.name
-    screen = choosingSource ? "选择画面来源" : step.screen
-    if choosingSource {
-      controls = ["上方用样例画面", "下方用本机镜头"]
-    } else {
-      target = step.target
-    }
+    screen = step.screen
+    target = step.target
   }
 
   init(lesson: Lesson, swapped: Bool, speaker: Bool, effect: Bool, lastAction: String?,
        motionDetection: Bool? = nil) {
     task = lesson.topic.name
-    screen = lesson.completed ? "练习完成" : "模拟视频通话中"
-    guard !lesson.completed else { return }
+    if lesson.topic == .dial {
+      screen = "已接通模拟视频通话，拨号练习已完成"
+    } else if lesson.completed {
+      screen = "练习完成"
+      return
+    } else {
+      screen = "模拟视频通话中"
+    }
     source = lesson.source
     camera = lesson.on ? lesson.direction : "已关，记忆" + (lesson.rear ? "后置" : "前置")
     microphone = lesson.muted ? "已关" : "已开"
@@ -84,6 +86,7 @@ struct TutorContext: Encodable {
       "第一排右侧" + video, "左下角背景效果", "下方中间红色挂断",
       lesson.on ? "右下角双箭头切换镜头" : "右下角双箭头不可用",
     ]
+    if lesson.topic == .dial { controls?.append("中下方完成练习") }
     if let motionDetection {
       controls?.append(motionDetection ? "右上角停止转动检测" : "右上角查看手机转动")
     }

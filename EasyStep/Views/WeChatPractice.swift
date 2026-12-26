@@ -12,11 +12,7 @@ struct WeChatPractice: View {
   private let toolbar = Color(rgb: 0xF7F7F7)
   private let green = Color(rgb: 0x07C160)
   private var latest: String {
-    switch app.selectedTopic {
-    case .flip: "打个视频吧，我想看看花"
-    case .recover: "再打个视频吧，刚才看不到画面"
-    case .free: "这会儿有空，咱们视频聊聊吧"
-    }
+    app.selectedTopic == .dial ? "有空吗？咱们打个视频吧" : "这会儿有空，咱们视频聊聊吧"
   }
 
   var body: some View {

@@ -1,11 +1,15 @@
 import Foundation
 
 enum Topic: String, Codable, CaseIterable {
+  // Keep the original IDs stable for stored traces and accessibility clients.
+  case dial = "T0"
   case flip = "T1"
   case recover = "T2"
   case free = "T3"
+  var startsInCall: Bool { self == .flip || self == .recover }
   var name: String {
     switch self {
+    case .dial: "进入视频通话"
     case .flip: "切换镜头"
     case .recover: "恢复并切换"
     case .free: "自由练习"
@@ -16,7 +20,7 @@ enum Control: String { case flip, camera, mic }
 struct Lesson {
   let id = UUID()
   let topic: Topic
-  let live: Bool
+  private(set) var live: Bool
   private(set) var completed = false
   var on: Bool
   var rear = false, muted = false, keepOff = false
@@ -28,12 +32,17 @@ struct Lesson {
 
   init(_ topic: Topic = .flip, live: Bool = false) {
     self.topic = topic
-    self.live = topic != .free && live
+    self.live = topic.startsInCall && live
     on = topic != .recover
+    // The dial lesson only starts once the simulated call has connected.
+    completed = topic == .dial
+  }
+  mutating func setSource(live: Bool) {
+    self.live = topic.startsInCall && live
   }
   // Apply only after a new preview frame, or after the equivalent sample transition.
   mutating func apply(_ action: Control) {
-    guard !completed else { return }
+    guard !completed || topic == .dial else { return }
     switch action {
     case .mic:
       muted.toggle()
@@ -43,12 +52,12 @@ struct Lesson {
     case .flip:
       guard on else { return }
       rear.toggle()
-      if !rear && topic != .free { completed = true }
+      if !rear && topic.startsInCall { completed = true }
     }
   }
   // This is also the visual highlight. Only a tap on the control can change the lesson.
   var target: Control? {
-    guard topic != .free, !completed else { return nil }
+    guard topic.startsInCall, !completed else { return nil }
     if keepOff { return on ? .camera : nil }
     return on ? .flip : .camera
   }

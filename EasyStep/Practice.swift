@@ -3,8 +3,8 @@ import SwiftUI
 
 enum Route { case home, weChat, call, result }
 enum Panel {
-  case settings, source, denied, pause, exit, fault, ask
-  var coversCamera: Bool { self == .pause || self == .exit || self == .fault }
+  case settings, denied, pause, exit, fault, ask
+  var coversCamera: Bool { self == .pause || self == .exit || self == .fault || self == .denied }
 }
 
 @MainActor @Observable final class Practice {
@@ -13,7 +13,6 @@ enum Panel {
   var lesson = Lesson()
   private(set) var selectedTopic = Topic.flip
   private(set) var dialStep = DialStep.inbox
-  private var useSample = false
   var large: Bool { didSet { defaults.set(large, forKey: "large") } }
   let defaults: UserDefaults
   let voice = Voice()
@@ -82,15 +81,11 @@ enum Panel {
   func show(_ p: Panel?) {
     invalidate()
     panel = p
-    if p == .source { request(.guide) }
   }
   func dismiss() {
     switch panel {
     case .pause, .exit, .fault: resume()
-    case .source:
-      show(nil)
-      goTo(.tools)
-    case .denied: show(.source)
+    case .denied: show(.pause)
     default: show(nil)
     }
   }
@@ -100,12 +95,15 @@ enum Panel {
     panel = nil
     route = to
   }
-  func choose(_ topic: Topic, sample: Bool = false) {
+  func choose(_ topic: Topic, live: Bool = false) {
     selectedTopic = topic
-    useSample = sample || topic == .free
     orbPosition = nil
-    navigate(.weChat)
-    goTo(.inbox)
+    if topic.startsInCall {
+      begin(live: live)
+    } else {
+      navigate(.weChat)
+      goTo(.inbox)
+    }
   }
   func goTo(_ step: DialStep) {
     guard route == .weChat, panel == nil else { return }
@@ -115,15 +113,15 @@ enum Panel {
   }
   func confirmVideo() {
     guard route == .weChat, dialStep == .confirm, panel == nil else { return }
-    if useSample {
-      begin(live: false)
-    } else {
-      dialStep = .tools
-      show(.source)
-    }
+    begin(live: false)
+  }
+  func useSample() {
+    guard route == .call, panel == .pause || panel == .denied, !busy else { return }
+    lesson.setSource(live: false)
+    resume()
   }
   func selectCamera() {
-    guard !busy else { return }
+    guard route == .call, panel == .pause, lesson.topic.startsInCall, !busy else { return }
     invalidate()
     #if DEBUG
       if DebugFixture.current == .denied {
@@ -131,7 +129,8 @@ enum Panel {
         return
       }
       if DebugFixture.current == .cameraLost {
-        begin(live: true)
+        lesson.setSource(live: true)
+        resume()
         return
       }
     #endif
@@ -141,7 +140,7 @@ enum Panel {
       let ok = await AVCaptureDevice.requestAccess(for: .video)
       guard ticket == v else { return }
       busy = false
-      guard panel == .source else { return }
+      guard panel == .pause else { return }
       guard ok else {
         show(.denied)
         return
@@ -149,18 +148,20 @@ enum Panel {
       for _ in 0..<15 where UIApplication.shared.applicationState == .inactive {
         try? await Task.sleep(for: .milliseconds(100))
       }
-      guard ticket == v, panel == .source, UIApplication.shared.applicationState == .active else {
+      guard ticket == v, panel == .pause, UIApplication.shared.applicationState == .active else {
         return
       }
-      if AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .front) == nil {
+      let position: AVCaptureDevice.Position = lesson.rear ? .back : .front
+      if AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: position) == nil {
         show(.denied)
-        warning = "此设备没有可用的前置镜头。"
+        warning = lesson.rear ? "此设备没有可用的后置镜头。" : "此设备没有可用的前置镜头。"
         return
       }
-      begin(live: true)
+      lesson.setSource(live: true)
+      resume()
     }
   }
-  func begin(live: Bool) {
+  private func begin(live: Bool) {
     invalidate()
     preview.stop()
     panel = nil
@@ -180,7 +181,7 @@ enum Panel {
   }
   func ready() {
     runningSince = ProcessInfo.processInfo.systemUptime
-    guide()
+    guide(justConnected: accumulated == 0)
   }
   func freeze() {
     if let now = runningSince { accumulated += ProcessInfo.processInfo.systemUptime - now }
@@ -282,6 +283,7 @@ enum Panel {
     case .camera: lastAction = lesson.on ? "打开摄像头" : "关闭摄像头"
     case .flip: lastAction = "切换镜头"
     }
+    if lesson.topic == .dial { return }
     if lesson.completed {
       finish(showResult: true)
       return
@@ -306,9 +308,11 @@ enum Panel {
     guide()
   }
 
-  private func guide() {
+  private func guide(justConnected: Bool = false) {
     invalidate()
     guard selectedTopic != .free else { return }
+    // Celebrate the connection once, even if the user stays to try other controls.
+    if selectedTopic == .dial && route != .weChat && !justConnected { return }
     if active { highlight = lesson.target }
     request(.guide)
   }
@@ -357,7 +361,7 @@ enum Panel {
 
   private var context: TutorContext {
     if route == .weChat {
-      return TutorContext(topic: selectedTopic, step: dialStep, choosingSource: panel == .source)
+      return TutorContext(topic: selectedTopic, step: dialStep)
     }
     return TutorContext(lesson: lesson, swapped: swapped, speaker: speaker, effect: clean,
                         lastAction: lastAction,

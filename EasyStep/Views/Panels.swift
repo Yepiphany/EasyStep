@@ -7,7 +7,6 @@ struct PanelView: View {
   var heading: String? {
     switch panel {
     case .settings: "设置"
-    case .source: nil
     case .denied: "相机不可用"
     case .pause: "已暂停"
     case .exit: "结束通话？"
@@ -44,7 +43,7 @@ struct PanelView: View {
         if let heading {
           Text(heading).font(.title2.bold()).accessibilityAddTraits(.isHeader)
         }
-        if panel == .source && app.busy { ProgressView() }
+        if panel == .pause && app.busy { ProgressView() }
         Spacer()
         if panel != .fault {
           Button {
@@ -57,14 +56,8 @@ struct PanelView: View {
       }
       if !app.warning.isEmpty { Text(app.warning).foregroundStyle(Color.danger) }
       switch panel {
-      case .source:
-        if !app.voice.caption.isEmpty {
-          Text(app.voice.caption).accessibilityIdentifier("speechCaption")
-        }
-        sourceButton("用样例画面", icon: "photo") { app.begin(live: false) }
-        sourceButton("用本机镜头", icon: "camera") { app.selectCamera() }
       case .denied:
-        Action("改用样例") { app.begin(live: false) }
+        Action("改用样例") { app.useSample() }
         Action("前往系统设置", .outlined) {
           if let url = URL(string: UIApplication.openSettingsURLString) {
             UIApplication.shared.open(url)
@@ -85,15 +78,24 @@ struct PanelView: View {
       case .pause:
         Text(app.lesson.topic.name).font(.headline)
         Text(app.lesson.source).foregroundStyle(Color.muted)
-        Action("继续通话") { app.resume() }
-        Action("重新开始", .outlined) { app.choose(app.lesson.topic) }
-        Action("结束通话", .danger) { app.show(.exit) }
+        Group {
+          Action("继续通话") { app.resume() }
+          if app.lesson.topic.startsInCall {
+            if app.lesson.live {
+              Action("用样例画面", .outlined, icon: "photo") { app.useSample() }
+            } else {
+              Action("用本机镜头", .outlined, icon: "camera") { app.selectCamera() }
+            }
+          }
+          Action("重新开始", .outlined) { app.choose(app.lesson.topic, live: app.lesson.live) }
+          Action("结束通话", .danger) { app.show(.exit) }
+        }.disabled(app.busy)
       case .exit:
         Action("结束通话") { app.finish() }
         Action("继续通话", .plain) { app.resume() }
       case .fault:
         Action("重试") { app.resume() }
-        Action("用样例重新开始", .outlined) { app.choose(app.lesson.topic, sample: true) }
+        Action("用样例重新开始", .outlined) { app.choose(app.lesson.topic) }
         Action("结束通话", .danger) { app.finish() }
       case .ask:
         TextField("请勿填写个人信息", text: $model.input, axis: .vertical)
@@ -108,19 +110,5 @@ struct PanelView: View {
         }
       }
     }.padding(20)
-  }
-  private func sourceButton(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
-    Button(action: action) {
-      VStack(spacing: 18) {
-        Image(systemName: icon).font(.system(size: 54, weight: .medium))
-          .foregroundStyle(Color.pine).accessibilityHidden(true)
-        Text(title).font(.title2.bold()).lineLimit(1).minimumScaleFactor(0.55)
-      }
-      .padding(12).frame(width: 212, height: 212)
-      .background(Color.mist, in: .rect(cornerRadius: 26))
-      .contentShape(Rectangle())
-    }
-    .disabled(app.busy)
-    .frame(maxWidth: .infinity)
   }
 }

@@ -23,11 +23,10 @@ struct TutorOrb: View {
   private var phase: OrbPhase { app.voice.phase }
   private var width: CGFloat { size.width }
   private var inCall: Bool { app.route == .call }
-  private var hasControls: Bool { phase == .listening || phase == .encoding || phase == .waiting }
   private var controlsY: CGFloat { inCall ? size.height * 0.59 : area.maxY - 44 }
   private var minY: CGFloat { area.minY + (inCall ? 0 : 12) }
   private var maxY: CGFloat {
-    hasControls ? controlsY - 44 : area.maxY - (inCall ? 0 : 12)
+    phase.showsControls || (inCall && app.lesson.topic == .dial) ? controlsY - 44 : area.maxY - (inCall ? 0 : 12)
   }
   private var captionBottom: CGFloat { inCall ? controlsY - 44 : maxY }
   private var feedback: String {
@@ -84,7 +83,7 @@ struct TutorOrb: View {
     ZStack(alignment: .topLeading) {
       if app.panel == nil && !app.voice.caption.isEmpty { caption }
       avatar
-      if hasControls { controls }
+      if phase.showsControls { controls }
     }
   }
 
