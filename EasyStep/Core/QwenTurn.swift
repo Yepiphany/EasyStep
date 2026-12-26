@@ -1,9 +1,9 @@
 import Foundation
 
 /// Qwen can finish the input transcription after it has already sent its answer.
-/// Hold voice replies until that input passes the same privacy checks as typed questions.
+/// Hold voice replies until the input transcript passes the privacy checks.
 struct QwenTurn {
-  enum Invalid: Error { case event, question }
+  enum Invalid: Error { case event, question, unheard }
   enum Update: Sendable {
     case transcript(String)
     case caption(String)
@@ -34,13 +34,16 @@ struct QwenTurn {
     switch type {
     case "conversation.item.input_audio_transcription.completed":
       guard waitingForInput else { return [] }
-      guard let value = event["transcript"] as? String, TutorInput.valid(value) else {
-        throw Invalid.question
-      }
+      guard let value = event["transcript"] as? String,
+        !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+      else { throw Invalid.unheard }
+      guard TutorInput.valid(value) else { throw Invalid.question }
       waitingForInput = false
       release = true
       updates.append(.transcript(value))
-    case "conversation.item.input_audio_transcription.failed", "error":
+    case "conversation.item.input_audio_transcription.failed":
+      throw Invalid.unheard
+    case "error":
       throw Invalid.event
     case "response.text.delta", "response.output_text.delta":
       text += event["delta"] as? String ?? ""

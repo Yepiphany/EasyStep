@@ -38,7 +38,7 @@ struct TutorOrb: View {
   private var ring: Color {
     switch phase {
     case .listening: Color(rgb: 0x25E879)
-    case .speaking: Color(rgb: 0x359DFF)
+    case .speaking, .feedback: Color(rgb: 0x359DFF)
     case .introducing, .guiding, .preparing, .recorded, .encoding, .waiting: .white
     case .idle: .clear
     }
@@ -53,6 +53,7 @@ struct TutorOrb: View {
     case .encoding: "正在准备语音，轻点取消"
     case .waiting: "等待回答，轻点取消"
     case .speaking: "\(Self.name)正在说话，轻点语音提问"
+    case .feedback: "\(Self.name)有提示，轻点重新提问"
     case .idle: "\(Self.title)，轻点语音提问，拖动换位置"
     }
   }

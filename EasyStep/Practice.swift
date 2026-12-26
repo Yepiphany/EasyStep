@@ -3,7 +3,7 @@ import SwiftUI
 
 enum Route { case home, weChat, call, result }
 enum Panel {
-  case settings, denied, pause, exit, fault, ask
+  case settings, denied, pause, exit, fault
   var coversCamera: Bool { self == .pause || self == .exit || self == .fault || self == .denied }
 }
 
@@ -26,7 +26,6 @@ enum Panel {
   private(set) var highlight: Control?
   private(set) var lastReply = ""
   private var lastAction: String?
-  var input = ""
   var warning = ""
   var notice = ""
   var orbPosition: CGPoint?
@@ -49,18 +48,13 @@ enum Panel {
     defaults = prefs
     large = prefs.bool(forKey: "large")
     voice.onRecording = { [weak self] in self?.submit(recording: $0) }
-    voice.onSilence = { [weak self] in
-      self?.offerTyping("没听清，请再说一次或打字。")
-    }
-    voice.onUnavailable = { [weak self] in
-      self?.offerTyping("麦克风不可用，请输入文字。")
-    }
+    voice.onSilence = { [weak self] in self?.feedback(.unheard) }
+    voice.onUnavailable = { [weak self] in self?.feedback(.microphone) }
     voice.onInterrupted = { [weak self] in self?.invalidate() }
     voice.onAudioError = { [weak self] in self?.notify("暂时不能播放语音，请稍后再试。") }
   }
   var active: Bool { route == .call && runningSince != nil }
   private var tutorActive: Bool { route == .weChat || active }
-  private static let answerUnavailable = "\(TutorOrb.name)暂时无法回答，请稍后再试。"
   var mayMeasure: Bool { lesson.live && lesson.on && lesson.rear }
   func notify(_ text: String) {
     noticeTask?.cancel()
@@ -77,7 +71,6 @@ enum Panel {
     voice.stop()
     highlight = nil
     lastReply = ""
-    input = ""
     warning = ""
   }
   func show(_ p: Panel?) {
@@ -335,37 +328,32 @@ enum Panel {
   func tapOrb() {
     guard tutorActive, !busy, panel == nil else { return }
     switch voice.phase {
-    case .idle, .speaking, .introducing, .guiding: listen()
+    case .idle, .speaking, .introducing, .guiding, .feedback: listen()
     case .preparing, .listening, .recorded, .encoding, .waiting: invalidate()
     }
   }
-  private func offerTyping(_ message: String) {
+  private func feedback(_ issue: VoiceIssue) {
     guard tutorActive, panel == nil else { return }
-    show(.ask)
-    warning = message
+    if active { highlight = lesson.target }
+    lastReply = issue.status
+    voice.display(issue.status, phase: .feedback)
+    UIAccessibility.post(notification: .announcement, argument: issue.status)
+    voice.finishReply()
   }
-  func listen() {
-    guard tutorActive, !busy else { return }
+
+  private func listen() {
     invalidate()
-    panel = nil
     guard QwenTutor.configured else {
-      notify(Self.answerUnavailable)
+      feedback(.unavailable)
       return
     }
     voice.listen()
   }
 
-  func submit(recording clip: Data? = nil) {
-    guard tutorActive, panel == (clip == nil ? .ask : nil) else { return }
-    let question = input.trimmingCharacters(in: .whitespacesAndNewlines)
-    if clip == nil && !TutorInput.valid(question) {
-      warning = "请输入 1–120 字，请勿包含号码、邮箱或密码。"
-      return
-    }
+  private func submit(recording clip: Data) {
+    guard tutorActive, panel == nil else { return }
     invalidate()
-    panel = nil
-    if clip == nil && active { lesson.notePreference(question) }
-    request(clip.map(TutorInput.voice) ?? .text(question))
+    request(.voice(clip))
   }
 
   private var context: TutorContext {
@@ -420,14 +408,13 @@ enum Panel {
           }
           return
         }
-        self.show(.ask)
-        if case .text(let question) = input {
-          self.input = question
-          self.warning = "暂时无法回答，请修改问题或稍后再试。"
-        } else {
-          self.warning = "语音提问未成功，请重新说或输入文字。"
+        switch error {
+        case QwenTurn.Invalid.unheard: self.feedback(.unheard)
+        case QwenTurn.Invalid.question: self.feedback(.invalidQuestion)
+        case QwenTutor.Failure.timeout, URLError.timedOut: self.feedback(.timeout)
+        case URLError.notConnectedToInternet, URLError.networkConnectionLost: self.feedback(.offline)
+        default: self.feedback(.unavailable)
         }
-        if !QwenTutor.configured { self.warning = Self.answerUnavailable }
       }
     }
   }

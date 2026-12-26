@@ -116,7 +116,26 @@ import Foundation
 
     precondition(TutorInput.introduction.automatic && TutorInput.introduction.mode == .introduction)
     precondition(TutorInput.guide.mode == .guidance && TutorInput.redirect("搜索").mode == .guidance)
-    precondition(!TutorInput.text("下一步？").automatic && !TutorInput.voice(chunk).automatic)
+    precondition(!TutorInput.voice(chunk).automatic)
+    for transcript in ["", "   ", "0000-0000"] {
+      var failed = QwenTurn(input: .voice(chunk))
+      _ = try failed.accept(audio)
+      _ = try failed.accept(fragment)
+      do {
+        _ = try failed.accept(["type": "conversation.item.input_audio_transcription.completed",
+                               "transcript": transcript])
+        preconditionFailure("Invalid transcript released a reply")
+      } catch QwenTurn.Invalid.unheard {
+        precondition(transcript.trimmingCharacters(in: .whitespaces).isEmpty)
+      } catch QwenTurn.Invalid.question {
+        precondition(transcript == "0000-0000")
+      }
+    }
+    var unheard = QwenTurn(input: .voice(chunk))
+    do {
+      _ = try unheard.accept(["type": "conversation.item.input_audio_transcription.failed"])
+      preconditionFailure("Failed transcription accepted")
+    } catch QwenTurn.Invalid.unheard {}
     var opening = QwenTurn(input: .introduction)
     // Stream more than the regular 20-second limit in chunks below the socket message cap.
     let section = Data(count: 48_000 * 7)
@@ -140,7 +159,7 @@ import Foundation
     _ = try guide.accept(["type": "response.audio.done"])
     _ = try guide.accept(done)
     precondition(guide.finished && guide.caption == "AB")
-    var text = QwenTurn(input: .text("下一步？"))
+    var text = QwenTurn(input: .guide)
     _ = try text.accept(["type": "response.text.done", "text": "T"])
     _ = try text.accept(done)
     precondition(text.finished && text.caption == "T")
@@ -148,7 +167,6 @@ import Foundation
       ["type": "response.done", "response": ["status": "cancelled"]],
       ["type": "response.audio.delta", "delta": "***"],
       ["type": "response.audio.delta", "delta": Data(count: 960_002).base64EncodedString()],
-      ["type": "conversation.item.input_audio_transcription.failed"],
       ["type": "error"],
     ]
     for event in invalidEvents {

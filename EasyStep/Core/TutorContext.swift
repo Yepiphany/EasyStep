@@ -22,8 +22,23 @@ enum DialStep {
   }
 }
 
+enum VoiceIssue {
+  case unheard, microphone, invalidQuestion, timeout, offline, unavailable
+
+  var status: String {
+    switch self {
+    case .unheard: "没听清，请点我的头像再说一次。"
+    case .microphone: "麦克风不可用，请检查手机的麦克风权限。"
+    case .invalidQuestion: "请点我的头像，简短提问，别说个人信息。"
+    case .timeout: "这次没等到回答，请点我的头像再试一次。"
+    case .offline: "网络连接中断，请联网后点我的头像重试。"
+    case .unavailable: "暂时无法回答，请稍后点我的头像再试。"
+    }
+  }
+}
+
 enum TutorInput {
-  case introduction, guide, redirect(String), text(String), voice(Data)
+  case introduction, guide, redirect(String), voice(Data)
 
   enum Mode: String {
     case introduction = "练习开场"
@@ -43,7 +58,7 @@ enum TutorInput {
     switch self {
     case .introduction: .introduction
     case .guide, .redirect: .guidance
-    case .text, .voice: .answer
+    case .voice: .answer
     }
   }
 

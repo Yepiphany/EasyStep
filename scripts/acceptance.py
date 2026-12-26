@@ -94,7 +94,7 @@ def archive(directory):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("check", choices=["core", "offline", "online", "archive"],
-                        help="Only online sends synthetic text and audio to Qwen.")
+                        help="Only online sends synthetic voice questions to Qwen.")
     parser.add_argument("--simulator", default="iPhone 17")
     args = parser.parse_args()
     directory = Path(tempfile.mkdtemp(prefix="easystep-acceptance-"))

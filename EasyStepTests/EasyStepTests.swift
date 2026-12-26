@@ -14,7 +14,15 @@ import XCTest
       app.launchArguments.append("-liveModel")
       app.launchEnvironment["EASYSTEP_TEST_QUESTION"] = "我的画面怎么黑了？"
     }
+    if name.contains("testPrivacyAndFallback") {
+      app.launchEnvironment["EASYSTEP_TEST_TRANSCRIPT"] = "保持关闭"
+    } else if name.contains("testPrivateInputBlocked") {
+      app.launchEnvironment["EASYSTEP_TEST_TRANSCRIPT"] = "0000-0000"
+    }
     let fixtures = [
+      "testPrivacyAndFallback": "voiceManual", "testPrivateInputBlocked": "voiceManual",
+      "testTimeoutAndStaleAnswer": "voiceManual", "testBackgroundAndCancel": "voiceManual",
+      "testWeChatTutorQuestion": "voiceManual",
       "testCameraDenied": "denied", "testCameraRollback": "cameraLost",
       "testListeningPause": "voiceSample", "testListeningSurvives": "voiceManual",
       "testManualFinish": "voiceManual", "testVoiceTimeout": "voiceSample",
@@ -174,7 +182,7 @@ import XCTest
   func testWeChatTutorQuestion() {
     tap("T3")
     tap("daughter")
-    enterQuestion("下一步点哪里")
+    sendVoiceQuestion()
     XCTAssertEqual(control("tutor").label, "等待回答，轻点取消")
     tap("chatPlus")
     XCTAssertFalse(app.staticTexts["speechCaption"].exists)
@@ -300,29 +308,41 @@ import XCTest
     XCTAssertFalse(app.staticTexts["speechCaption"].exists)
     XCTAssertEqual(control("tutor").label, "语音助手小栗，轻点语音提问，拖动换位置")
   }
-  func testVoiceTimeoutOffersTypedRetry() {
-    tap("T3")
-    tap("tutor")
-    tap("说完了")
-    XCTAssertTrue(app.staticTexts["语音提问未成功，请重新说或输入文字。"].waitForExistence(timeout: 12))
-    XCTAssertTrue(app.textFields["您的问题"].exists)
-    XCTAssertTrue(control("发送").isHittable)
-    tap("重新说")
-    tap("取消")
+  private func assertFeedback(_ keyword: String, timeout: Double = 4) {
+    let caption = app.staticTexts["speechCaption"].firstMatch
+    XCTAssertTrue(caption.waitForExistence(timeout: timeout))
+    XCTAssertTrue(caption.label.contains(keyword), caption.label)
+    let tutor = control("tutor")
+    XCTAssertEqual(tutor.value as? String, caption.label)
+    XCTAssertTrue(tutor.isHittable)
     XCTAssertFalse(app.staticTexts["输入问题"].exists)
+    XCTAssertFalse(app.textFields["您的问题"].exists)
+    XCTAssertFalse(app.buttons["重新说"].exists)
+    XCTAssertFalse(app.buttons["发送"].exists)
+    XCTAssertFalse(app.keyboards.firstMatch.exists)
+  }
+  func testVoiceTimeoutAllowsImmediateRetry() {
+    tap("T3")
+    sendVoiceQuestion()
+    assertFeedback("头像", timeout: 9)
+    XCTAssertTrue(control("daughter").isHittable)
+    picture("小栗在微信列表提示重试")
+    tap("tutor")
+    XCTAssertTrue(control("说完了").isHittable)
+    XCTAssertFalse(app.staticTexts["speechCaption"].exists)
+    tap("取消")
+    XCTAssertFalse(app.staticTexts["speechCaption"].exists)
   }
   func testSpeechSilenceDoesNotSubmit() async throws {
     tap("T3")
     dialDaughter()
+    sendVoiceQuestion()
+    assertFeedback("没听清")
     tap("tutor")
-    tap("说完了")
-    XCTAssertTrue(app.staticTexts["没听清，请再说一次或打字。"].waitForExistence(timeout: 3))
-    XCTAssertFalse(app.buttons["确认发送"].exists)
-    tap("重新说")
     try await wait(9)
     XCTAssertTrue(control("说完了").isHittable)
-    XCTAssertTrue(app.staticTexts["没听清，请再说一次或打字。"].waitForExistence(timeout: 5))
-    tap("重新说")
+    assertFeedback("没听清", timeout: 6)
+    tap("tutor")
     tap("取消")
     assertQuietPractice()
   }
@@ -330,10 +350,10 @@ import XCTest
     tap("T3")
     dialDaughter()
     tap("tutor")
-    XCTAssertTrue(app.staticTexts["麦克风不可用，请输入文字。"].waitForExistence(timeout: 3))
-    XCTAssertTrue(app.textFields["您的问题"].exists)
-    tap("关闭")
+    assertFeedback("麦克风")
+    tap("mic")
     assertQuietPractice()
+    XCTAssertFalse(app.staticTexts["speechCaption"].exists)
   }
   func testOnlyInsetSwapsFeeds() {
     tap("T1")
@@ -445,33 +465,20 @@ import XCTest
     XCTAssertTrue(control("T3").isHittable)
   }
 
-  private func enterQuestion(_ text: String) {
+  private func sendVoiceQuestion() {
     tap("tutor")
-    let field = app.textFields["您的问题"].firstMatch
-    XCTAssertTrue(field.waitForExistence(timeout: 4))
-    field.tap()
-    field.typeText(text)
-    // The software keyboard can still be moving the panel after typeText returns.
-    let send = control("发送")
-    XCTAssertTrue(send.wait(for: \.isHittable, toEqual: true, timeout: 3))
-    send.tap()
+    tap("说完了")
   }
   func testPrivacyAndFallback() {
     startRecovery()
-    enterQuestion("我不想让她看见我。")
-    XCTAssertEqual(control("tutor").label, "等待回答，轻点取消")
+    sendVoiceQuestion()
+    XCTAssertTrue(control("tutor").wait(for: \.label, toEqual: "等待回答，轻点取消", timeout: 3))
     XCTAssertFalse(app.buttons["保持关闭"].exists)
     XCTAssertFalse(app.buttons["展示东西"].exists)
-    tap("取消")
-    enterQuestion("保持关闭")
-    XCTAssertEqual(control("tutor").label, "等待回答，轻点取消")
     tap("pause")
     tap("继续通话")
     assertGuide(target: nil)
     XCTAssertFalse(control("flip").isEnabled)
-  }
-  func submitExample() {
-    enterQuestion("想给家人看花，怎么黑了？")
   }
   func testNoHelpMenuAndTapStartsSpeech() {
     tap("T3")
@@ -492,15 +499,14 @@ import XCTest
   }
   func testTimeoutAndStaleAnswer() async throws {
     startRecovery()
-    submitExample()
-    XCTAssertTrue(app.staticTexts["暂时无法回答，请修改问题或稍后再试。"].waitForExistence(timeout: 8))
-    XCTAssertEqual(app.textFields["您的问题"].firstMatch.value as? String, "想给家人看花，怎么黑了？")
-    XCTAssertFalse(app.buttons["直接选问题"].exists)
-    picture("无法回答返回输入")
-    tap("发送")
+    sendVoiceQuestion()
+    assertFeedback("头像", timeout: 9)
+    XCTAssertFalse(control("flip").isEnabled)
+    picture("小栗在通话中提示重试")
+    sendVoiceQuestion()
     tap("video")
     try await wait(5.5)
-    XCTAssertFalse(app.staticTexts["暂时无法回答，请修改问题或稍后再试。"].exists)
+    XCTAssertFalse(app.staticTexts["speechCaption"].exists)
     tap("flip")
     try await wait()
     tap("flip")
@@ -551,15 +557,14 @@ import XCTest
   func testVoiceFallback() async throws {
     startRecovery()
     tap("tutor")
-    tap("重新说")
-    XCTAssertTrue(app.staticTexts["麦克风不可用，请输入文字。"].waitForExistence(timeout: 3))
-    tap("关闭")
+    assertFeedback("麦克风")
+    XCTAssertTrue(control("video").isHittable)
     try await finishRecovery()
     assertCompleted()
   }
   func testBackgroundAndCancel() async throws {
     startRecovery()
-    submitExample()
+    sendVoiceQuestion()
     tap("tutor")
     XCTAssertFalse(control("tutor").label.contains("等待"))
     XCUIDevice.shared.press(.home)
@@ -569,7 +574,7 @@ import XCTest
     XCTAssertTrue(app.staticTexts["已暂停"].waitForExistence(timeout: 5))
     tap("继续通话")
     try await wait(5.2)
-    XCTAssertFalse(app.staticTexts["暂时无法回答，请修改问题或稍后再试。"].exists)
+    XCTAssertFalse(app.staticTexts["speechCaption"].exists)
     try await finishRecovery()
     assertCompleted()
   }
@@ -619,9 +624,10 @@ import XCTest
 
   func testPrivateInputBlocked() {
     startRecovery()
-    enterQuestion("0000-0000")
-    XCTAssertTrue(app.staticTexts["请输入 1–120 字，请勿包含号码、邮箱或密码。"].waitForExistence(timeout: 3))
-    XCTAssertFalse(app.buttons["确认发送"].exists)
+    sendVoiceQuestion()
+    assertFeedback("个人信息")
+    XCTAssertFalse(app.staticTexts["speechCaption"].firstMatch.label.contains("0000"))
+    XCTAssertFalse(control("flip").isEnabled)
   }
 
   private func expectQwenSpeech() async {
@@ -651,11 +657,9 @@ import XCTest
       object: control("tutor"))
     let status = await XCTWaiter.fulfillment(of: [introduction], timeout: 30)
     XCTAssertEqual(status, .completed)
-    submitExample()
-    await expectQwenSpeech()
     XCTAssertFalse(control("flip").isEnabled)
     XCTAssertEqual(control("video").label, "摄像头已关")
-    picture("在线回答后画面仍关闭")
+    picture("在线介绍后画面仍关闭")
     tap("video")
     tap("flip")
     try await wait()

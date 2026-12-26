@@ -22,7 +22,7 @@
 ## 语音提问
 
 1. 在练习中轻点小栗头像，看到绿圈后说话。中途可以停顿，只有点「说完了」才会发送录音。单次最多录 30 秒，录满后麦克风关闭，录音留在内存中等待您发送或取消。
-2. 发送前点「取消」或再点头像可放弃录音。开始录音后约 12 秒内没有检测到说话声时，助手会提示重说或打字。麦克风不可用时也可打字，点「发送」即可提交。
+2. 发送前点「取消」或再点头像可放弃录音。约 12 秒没有听到说话声、麦克风不可用或提问失败时，小栗会在头像旁提示如何处理。可直接点头像重试，或继续当前练习。
 3. 语音提问会把本次录音和当前练习状态发给阿里云千问，摄像头画面不会发送。应用只在内存中暂存录音，发送前没有文字过滤，请勿说出个人信息。等待时取消会停止等待，已发送的音频无法撤回。
 4. 每次引导或提问使用独立会话。语音提问等千问返回输入转写并通过隐私检查后播放回复。切换步骤、暂停或退到后台会使旧回答失效。播放失败时仍可查看千问生成的字幕。
 
@@ -39,7 +39,7 @@
 
 - `python3 scripts/acceptance.py core` 检查教学状态、文本规则和千问事件处理。
 - `python3 scripts/acceptance.py offline` 运行不联网的模拟器测试。
-- `python3 scripts/acceptance.py online` 或 Xcode 的 **EasyStep-Online** 方案会触发在线引导，并发送测试文字问题和临时合成的中文提问音频，检查千问语音与字幕。测试不用现场麦克风。
+- `python3 scripts/acceptance.py online` 或 Xcode 的 **EasyStep-Online** 方案会触发在线引导，并发送临时合成的中文提问音频，检查千问语音与字幕。测试不用现场麦克风。
 - `python3 scripts/acceptance.py archive` 检查无密钥、无签名的 iPhone 归档。
 
 [实时语音 API 文档](https://help.aliyun.com/zh/model-studio/qwen-audio-realtime-user-guides) · [WebSocket 接入](https://help.aliyun.com/zh/model-studio/audio-realtime-websocket-access)

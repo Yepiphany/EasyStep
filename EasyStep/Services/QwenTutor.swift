@@ -40,6 +40,14 @@ enum QwenTutor {
                       output: @escaping Output) async throws {
     #if DEBUG
       if simulated {
+        if case .voice = input,
+          let transcript = ProcessInfo.processInfo.environment["EASYSTEP_TEST_TRANSCRIPT"] {
+          var turn = QwenTurn(input: input)
+          for update in try turn.accept(["type": "conversation.item.input_audio_transcription.completed",
+                                         "transcript": transcript]) {
+            await output(update)
+          }
+        }
         try await Task.sleep(for: .seconds(5))
         throw Failure.timeout
       }
@@ -152,9 +160,6 @@ private struct QwenSession {
       try await text("根据当前页面给出本步引导。")
     case .redirect(let control):
       try await text("刚才误点了“\(control)”，页面未变。请纠正这一步。")
-    case .text(let question):
-      guard TutorInput.valid(question) else { throw QwenTurn.Invalid.question }
-      try await text(question)
     case .voice(let recording):
       guard !recording.isEmpty, recording.count <= 30 * 32_000, recording.count.isMultiple(of: 2)
       else { throw QwenTurn.Invalid.question }

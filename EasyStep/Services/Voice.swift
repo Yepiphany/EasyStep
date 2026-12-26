@@ -2,7 +2,7 @@ import AVFoundation
 import UIKit
 
 enum OrbPhase {
-  case idle, introducing, guiding, preparing, listening, recorded, encoding, waiting, speaking
+  case idle, introducing, guiding, preparing, listening, recorded, encoding, waiting, speaking, feedback
   var canSendRecording: Bool { self == .listening || self == .recorded }
   var showsControls: Bool { canSendRecording || self == .encoding || self == .waiting }
 }
@@ -116,9 +116,9 @@ final class Voice: NSObject {
       }
     }
   }
-  func display(_ text: String) {
+  func display(_ text: String, phase: OrbPhase = .speaking) {
     caption = text
-    phase = .speaking
+    self.phase = phase
   }
 
   // Buffer only while AVAudioSession activates. Each following PCM block is queued in order.
