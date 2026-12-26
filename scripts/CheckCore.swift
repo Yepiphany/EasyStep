@@ -92,6 +92,28 @@ import Foundation
       earlyExit.apply(.hang)
       precondition(!earlyExit.completed && earlyExit.resultTitle == "通话已结束")
     }
+    var payment = PaymentLesson(kind: .scan)
+    precondition(!payment.apply(.confirm) && !payment.apply(.finish))
+    precondition(payment.apply(.plus) && payment.apply(.scan))
+    precondition(payment.apply(.back) && !payment.apply(.detected))
+    precondition(payment.apply(.plus) && payment.apply(.scan) && payment.apply(.detected))
+    for key in ["delete", ".", ".", "0", "0", "7"] { payment.enter(key) }
+    precondition(payment.amount == "0.00" && !payment.apply(.pay))
+    payment.enter("delete")
+    payment.enter("1")
+    precondition(payment.formattedAmount == "0.01" && payment.apply(.pay))
+    precondition(payment.apply(.back) && payment.amount == "0.01")
+    precondition(payment.apply(.back) && payment.amount.isEmpty)
+    precondition(payment.apply(.plus) && payment.apply(.scan) && payment.apply(.detected))
+    for key in ["0", "0", "4", "2", "6", ".", "7"] { payment.enter(key) }
+    precondition(payment.formattedAmount == "426.70")
+    let payContext = try TutorInput.guide.instructions(prompt: "test", context: TutorContext(payment: payment))
+    precondition(!payContext.contains("426") && payContext.contains(PaymentLesson.recipient))
+    precondition(payment.apply(.pay) && payment.apply(.confirm) && !payment.apply(.confirm))
+    precondition(payment.apply(.processed) && payment.apply(.finish) && payment.apply(.settle))
+    precondition(payment.step == .complete && !payment.apply(.back))
+    print("Passed simulated scan, amount, confirmation, cancellation and completion checks.")
+
     var recovery = Lesson(.recover)
     recovery.setSource(live: true)
     precondition(recovery.live && !recovery.on)

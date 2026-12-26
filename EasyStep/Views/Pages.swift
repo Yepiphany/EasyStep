@@ -143,6 +143,9 @@ struct Home: View {
       PracticeCard(title: "学会视频通话", artwork: "StartCall", palette: .blue, height: height) {
         app.navigate(.videoLessons)
       }.accessibilityIdentifier("videoLessons")
+      PracticeCard(title: "学会付款", artwork: "ScanPay", palette: .green, height: height) {
+        app.navigate(.paymentLessons)
+      }.accessibilityIdentifier("paymentLessons")
     }
   }
 }
@@ -170,10 +173,22 @@ struct VideoLessons: View {
   }
 }
 
+struct PaymentLessons: View {
+  @Environment(Practice.self) private var app
+  var body: some View {
+    PracticeList(title: "学会付款", count: 2) { height in
+      PracticeCard(title: PaymentLesson.Kind.scan.rawValue, artwork: "ScanPay", palette: .green, height: height) {
+        app.startPayment(.scan)
+      }.accessibilityIdentifier("scanPay")
+    }
+  }
+}
+
 struct ResultPage: View {
   @Environment(Practice.self) private var app
   var body: some View {
-    let a = app.lesson
+    let payment = app.route == .payment
+    let completed = payment || app.lesson.completed
     Page {
       HStack {
         Button {
@@ -182,16 +197,16 @@ struct ResultPage: View {
           Label("首页", systemImage: "house").frame(minHeight: 48)
         }
         Spacer()
-        Text(a.topic.name).foregroundStyle(Color.ink)
+        Text(payment ? app.payment.kind.rawValue : app.lesson.topic.name).foregroundStyle(Color.ink)
       }.font(.headline).foregroundStyle(Color.pine)
       Spacer()
       VStack(spacing: 12) {
-        if a.completed {
+        if completed {
           Image("Medal").resizable().scaledToFit().frame(height: 126).accessibilityHidden(true)
         } else {
           Image(systemName: "phone.down.fill").font(.largeTitle)
         }
-        Text(a.resultTitle).font(.title.bold()).accessibilityIdentifier("outcome")
+        Text(completed ? "已完成" : app.lesson.resultTitle).font(.title.bold()).accessibilityIdentifier("outcome")
           .accessibilityActions {
             if app.voice.phase == .speaking {
               Button("停止朗读") { app.invalidate() }
@@ -200,8 +215,8 @@ struct ResultPage: View {
       }.frame(maxWidth: .infinity, minHeight: 228).background(
         Color.mist, in: .rect(cornerRadius: 26))
       Spacer()
-      Action("再来一次", a.completed ? .outlined : .solid) {
-        app.choose(a.topic)
+      Action("再来一次", completed ? .outlined : .solid) {
+        if payment { app.startPayment(app.payment.kind) } else { app.choose(app.lesson.topic) }
       }
       Action("返回首页", .soft) { app.navigate(.home) }
     }

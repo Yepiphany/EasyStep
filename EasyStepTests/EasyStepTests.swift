@@ -40,7 +40,7 @@ import XCTest
     app.launchEnvironment["EASYSTEP_FIXTURE"] =
       fixtures.first(where: { name.contains($0.key) })?.value ?? "voiceUnavailable"
     app.launch()
-    tap("videoLessons")
+    if !name.contains("testPayment") { tap("videoLessons") }
   }
   func control(_ s: String) -> XCUIElement {
     let button = app.buttons[s].firstMatch
@@ -107,6 +107,58 @@ import XCTest
     XCTAssertLessThan(audio.frame.maxY, cancel.frame.minY)
     XCTAssertEqual(video.frame.height, audio.frame.height, accuracy: 1)
     XCTAssertLessThan(control("tutor").frame.maxY, video.frame.minY)
+  }
+
+  func testPaymentScan() async throws {
+    XCTAssertEqual(control("videoLessons").label, "学会视频通话")
+    XCTAssertFalse(app.buttons["T0"].exists)
+    picture("学习首页")
+    tap("videoLessons")
+    picture("通话列表")
+    tap("homeBack")
+    XCTAssertEqual(control("paymentLessons").label, "学会付款")
+    tap("paymentLessons")
+    picture("付款列表")
+    XCTAssertEqual(control("scanPay").label, "扫码付款")
+    tap("scanPay")
+    XCTAssertEqual(control("tutor").label, openingLabel)
+    picture("付款微信")
+    tap("微信加号")
+    picture("扫码菜单")
+    tap("收付款")
+    XCTAssertTrue(control("扫一扫").isHittable)
+    tap("扫一扫")
+    picture("模拟扫码")
+    XCTAssertFalse(control("pay").isEnabled)
+    XCTAssertTrue(app.staticTexts["海阔天空（**山）"].exists)
+    for digit in ["0", ".", "0", "0"] { tap("key-" + digit) }
+    XCTAssertFalse(control("pay").isEnabled)
+    tap("key-delete")
+    tap("key-1")
+    XCTAssertTrue(control("pay").isEnabled)
+    XCTAssertEqual(app.staticTexts["amountValue"].label, "0.01")
+    picture("付款金额")
+    tap("pay")
+    try await wait()
+    XCTAssertTrue(app.staticTexts["付款给海阔天空（**山）"].exists)
+    tap("closePayment")
+    try await wait()
+    XCTAssertEqual(app.staticTexts["amountValue"].label, "0.01")
+    tap("pay")
+    try await wait()
+    picture("核对付款")
+    tap("confirmPay")
+    XCTAssertTrue(control("完成").isHittable)
+    XCTAssertTrue(app.staticTexts["模拟支付成功"].exists)
+    XCTAssertTrue(app.staticTexts["海阔天空（**山）"].exists)
+    picture("付款成功")
+    tap("完成")
+    XCTAssertTrue(app.staticTexts["微信"].exists)
+    assertCompleted()
+    tap("再来一次")
+    XCTAssertEqual(control("tutor").label, openingLabel)
+    tap("chatBack")
+    XCTAssertTrue(control("scanPay").isHittable)
   }
 
   func testPracticeEntrances() {

@@ -28,6 +28,8 @@ struct Root: View {
         switch app.route {
         case .home: Home()
         case .videoLessons: VideoLessons()
+        case .paymentLessons: PaymentLessons()
+        case .payment: PaymentPractice()
         case .weChat: WeChatPractice()
         case .result: ResultPage()
         case .call: EmptyView()

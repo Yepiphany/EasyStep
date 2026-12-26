@@ -1,7 +1,7 @@
 import AVFoundation
 import SwiftUI
 
-enum Route { case home, videoLessons, weChat, call, callEnded, result }
+enum Route { case home, videoLessons, paymentLessons, payment, weChat, call, callEnded, result }
 enum Panel {
   case settings, denied, pause, exit, fault
   var coversCamera: Bool { self == .pause || self == .exit || self == .fault || self == .denied }
@@ -11,6 +11,7 @@ enum Panel {
   var route = Route.home
   var panel: Panel?
   var lesson = Lesson()
+  private(set) var payment = PaymentLesson(kind: .scan)
   private(set) var selectedTopic = Topic.flip
   private var needsIntroduction = false
   private(set) var dialStep = DialStep.inbox
@@ -62,7 +63,7 @@ enum Panel {
     if compact && seconds < 3600 { return time }
     return String(format: "%02d:", seconds / 3600) + time
   }
-  private var tutorActive: Bool { route == .weChat || active }
+  private var tutorActive: Bool { route == .weChat || active || (route == .payment && payment.step != .complete) }
   var mayMeasure: Bool { lesson.live && lesson.on && lesson.rear }
   func notify(_ text: String) {
     noticeTask?.cancel()
@@ -98,6 +99,36 @@ enum Panel {
     panel = nil
     route = to
   }
+  func startPayment(_ kind: PaymentLesson.Kind) {
+    navigate(.payment)
+    chatOpened = Date()
+    payment = PaymentLesson(kind: kind)
+    orbPosition = nil
+    needsIntroduction = true
+    guide()
+  }
+
+  func payStep(_ event: PaymentLesson.Event) {
+    guard route == .payment, panel == nil else { return }
+    if event == .back && payment.step == .inbox {
+      navigate(.paymentLessons)
+      return
+    }
+    guard payment.apply(event) else { return }
+    notice = ""
+    switch payment.step {
+    case .scanning, .processing, .returned: invalidate()
+    default: guide()
+    }
+  }
+
+  func amountKey(_ key: String) {
+    guard route == .payment, payment.step == .amount else { return }
+    let before = payment.canPay
+    payment.enter(key)
+    if before != payment.canPay { guide() }
+  }
+
   func choose(_ topic: Topic, live: Bool = false) {
     selectedTopic = topic
     chatOpened = Date()
@@ -337,12 +368,12 @@ enum Panel {
       request(.introduction)
       return
     }
-    guard selectedTopic != .free else { return }
+    guard route == .payment || selectedTopic != .free else { return }
     request(.guide)
   }
 
   func redirect(from control: String) {
-    guard route == .weChat, panel == nil, selectedTopic != .free else { return }
+    guard panel == nil, route == .payment || (route == .weChat && selectedTopic != .free) else { return }
     invalidate()
     request(.redirect(control))
   }
@@ -387,6 +418,7 @@ enum Panel {
   }
 
   private var context: TutorContext {
+    if route == .payment { return TutorContext(payment: payment) }
     if route == .weChat {
       return TutorContext(topic: selectedTopic, step: dialStep)
     }
@@ -438,7 +470,8 @@ enum Panel {
         }
         if input.automatic {
           self.lastReply = ""
-          if self.notice.isEmpty && self.route != .result {
+          if self.notice.isEmpty && self.route != .result,
+            !(self.route == .payment && self.payment.step == .complete) {
             self.notify("\(TutorOrb.name)暂时无法提供引导，您仍可继续练习。")
           }
           return

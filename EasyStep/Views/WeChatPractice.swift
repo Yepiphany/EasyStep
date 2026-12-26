@@ -7,7 +7,12 @@ struct WeChatPractice: View {
   @State private var showCallRecord = false
   var callDuration: String? = nil
 
-  private var step: DialStep { callDuration == nil ? app.dialStep : .chat }
+  private var payment: Bool { app.route == .payment }
+  private var showingMenu: Bool { payment && app.payment.step == .menu }
+  private var step: DialStep {
+    if payment { return .inbox }
+    return callDuration == nil ? app.dialStep : .chat
+  }
   private var expanded: Bool { step == .tools }
   private var confirming: Bool { step == .confirm }
   private let navigationHeight: CGFloat = 46
@@ -16,7 +21,8 @@ struct WeChatPractice: View {
   private let dimming = Color.black.opacity(0.5)
   private let green = Color(rgb: 0x07C160)
   private var latest: String {
-    app.selectedTopic == .dial ? "有空吗？咱们打个视频吧" : "这会儿有空，咱们视频聊聊吧"
+    if payment { return "周末一起散步吧" }
+    return app.selectedTopic == .dial ? "有空吗？咱们打个视频吧" : "这会儿有空，咱们视频聊聊吧"
   }
 
   var body: some View {
@@ -26,8 +32,8 @@ struct WeChatPractice: View {
         if step == .inbox { inbox } else { chat }
       }
       .background(canvas.ignoresSafeArea())
-      .allowsHitTesting(!confirming)
-      .accessibilityHidden(confirming)
+      .allowsHitTesting(!confirming && !showingMenu)
+      .accessibilityHidden(confirming || showingMenu)
       ZStack {
         if confirming {
           dimming.ignoresSafeArea()
@@ -37,8 +43,13 @@ struct WeChatPractice: View {
         }
       }
       .animation(reduced ? nil : .easeInOut(duration: 0.28), value: confirming)
-      callMenu
+      if payment {
+        if showingMenu { paymentMenu.transition(.scale(scale: 0.86, anchor: .topTrailing).combined(with: .opacity)) }
+      } else {
+        callMenu
+      }
     }
+    .animation(reduced ? nil : .easeOut(duration: 0.15), value: showingMenu)
     .font(.system(size: app.large ? 21 : 17))
     .foregroundStyle(Color(rgb: 0x191919))
     .allowsHitTesting(callDuration == nil)
@@ -85,6 +96,7 @@ struct WeChatPractice: View {
   }
 
   private func back() {
+    if payment { app.payStep(.back); return }
     switch step {
     case .inbox: app.navigate(.videoLessons)
     case .confirm: app.goTo(.chat)
@@ -106,11 +118,17 @@ struct WeChatPractice: View {
         .accessibilityIdentifier("chatBack")
         Spacer()
         Button {
-          app.redirect(from: step == .inbox ? "微信加号" : "聊天信息")
+          if payment { app.payStep(.plus) }
+          else { app.redirect(from: step == .inbox ? "微信加号" : "聊天信息") }
         } label: {
           Image(systemName: step == .inbox ? "plus.circle" : "ellipsis")
             .font(.system(size: step == .inbox ? 20 : 19, weight: .regular))
             .frame(width: 48, height: navigationHeight).contentShape(Rectangle())
+        }
+        .overlay {
+          if payment && app.payment.step == .inbox {
+            DialHighlight(radius: 22).frame(width: 39, height: 39)
+          }
         }
         .accessibilityLabel(step == .inbox ? "微信加号" : "聊天信息")
       }
@@ -136,7 +154,7 @@ struct WeChatPractice: View {
       }
       .background(canvas)
       Button {
-        app.goTo(.chat)
+        if payment { app.redirect(from: "女儿") } else { app.goTo(.chat) }
       } label: {
         HStack(spacing: 12) {
           avatar(own: false, size: 46)
@@ -153,12 +171,18 @@ struct WeChatPractice: View {
         }
         .padding(.horizontal, 16).frame(height: app.large ? 82 : 74)
         .contentShape(Rectangle())
-        .overlay { DialHighlight(radius: 11).padding(.horizontal, 6).padding(.vertical, 3) }
+        .overlay {
+          if !payment { DialHighlight(radius: 11).padding(.horizontal, 6).padding(.vertical, 3) }
+        }
       }
       .accessibilityLabel("女儿")
       .accessibilityIdentifier("daughter")
       Divider().padding(.leading, 74)
-      Color.clear.anchorPreference(key: TutorArea.self, value: .bounds) { $0 }
+      if payment {
+        PaymentInboxRows()
+      } else {
+        Color.clear.anchorPreference(key: TutorArea.self, value: .bounds) { $0 }
+      }
       HStack(spacing: 0) {
         tab("Inbox", "微信", selected: true)
         tab("Contacts", "通讯录")
@@ -170,6 +194,40 @@ struct WeChatPractice: View {
       .overlay(alignment: .top) { Divider() }
     }
     .background(Color.white)
+  }
+
+  private var paymentMenu: some View {
+    ZStack(alignment: .topTrailing) {
+      Color.black.opacity(0.055).ignoresSafeArea().onTapGesture { app.payStep(.back) }
+        .accessibilityHidden(true)
+      VStack(spacing: 0) {
+        menuOption("bubble.left.fill", "发起群聊")
+        menuOption("person.badge.plus.fill", "添加朋友")
+        menuOption("viewfinder", "扫一扫", .scan)
+        menuOption("checkmark.rectangle", "收付款")
+      }
+      .foregroundStyle(.white).frame(width: app.large ? 175 : 143)
+      .background(Color(white: 0.285), in: .rect(cornerRadius: 5))
+      .background(alignment: .topTrailing) {
+        RoundedRectangle(cornerRadius: 2).fill(Color(white: 0.285))
+          .frame(width: 12, height: 12).rotationEffect(.degrees(45)).offset(x: -10, y: -4)
+      }
+      .padding(.top, navigationHeight + 3).padding(.trailing, 8)
+    }
+  }
+
+  private func menuOption(_ image: String, _ label: String, _ event: PaymentLesson.Event? = nil) -> some View {
+    Button {
+      if let event { app.payStep(event) } else { app.redirect(from: label) }
+    } label: {
+      HStack(spacing: 10) {
+        Image(systemName: image).font(.system(size: 19)).frame(width: 23)
+        Text(label)
+      }.padding(.leading, 16).frame(maxWidth: .infinity, minHeight: 53, alignment: .leading)
+        .contentShape(Rectangle())
+        .overlay(alignment: .bottom) { Divider().padding(.leading, 48) }
+        .overlay { if event != nil { DialHighlight(radius: 6).padding(3) } }
+    }.accessibilityLabel(label)
   }
 
   private func tab(_ icon: String, _ name: String, selected: Bool = false) -> some View {
@@ -413,7 +471,7 @@ private enum ChatPressStyle: ButtonStyle {
   }
 }
 
-private struct DialHighlight: View {
+struct DialHighlight: View {
   let radius: CGFloat
   var body: some View {
     RoundedRectangle(cornerRadius: radius, style: .continuous)
