@@ -134,15 +134,18 @@ enum Panel {
     notice = ""
     switch packet.step {
     case .processing, .sentWithTools, .sent: invalidate()
+    case .form where packet.exceedsLimit: invalidate()
     default: guide()
     }
   }
 
   func packetKey(_ key: String) {
     guard route == .packet, packet.step == .amount else { return }
-    let before = packet.input.isPositive
+    let before = packet.canPack
     packet.enter(key)
-    if before != packet.input.isPositive { guide() }
+    if before != packet.canPack {
+      if packet.exceedsLimit { invalidate() } else { guide() }
+    }
   }
 
   func setGreeting(_ text: String) { packet.setGreeting(text) }

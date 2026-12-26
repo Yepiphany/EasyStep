@@ -68,6 +68,7 @@ struct AmountKeyboard: View {
   let title: String
   let color: Color
   let enabled: Bool
+  var highlighted = true
   let onKey: (String) -> Void
   let submit: () -> Void
   @Environment(Practice.self) private var app
@@ -103,7 +104,7 @@ struct AmountKeyboard: View {
           Text(title).fontWeight(.medium).foregroundStyle(.white)
             .frame(maxWidth: .infinity).frame(height: 160)
             .background(color.opacity(enabled ? 1 : 0.4), in: .rect(cornerRadius: 5))
-            .overlay { if enabled { DialHighlight(radius: 6).padding(-2) } }
+            .overlay { if enabled && highlighted { DialHighlight(radius: 6).padding(-2) } }
         }.disabled(!enabled).accessibilityIdentifier("pay")
       }.frame(width: app.large ? 89 : 84)
     }

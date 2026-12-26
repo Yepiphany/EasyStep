@@ -158,6 +158,7 @@ import XCTest
     tap("daughter")
     expandChatTools()
     tap("chatPlus")
+    try await wait()
     XCTAssertFalse(app.buttons["chatPacket"].exists)
     expandChatTools()
     picture("红包菜单")
@@ -211,6 +212,68 @@ import XCTest
     tap("chatBack")
     tap("chatBack")
     XCTAssertTrue(control("sendPacket").isHittable)
+  }
+
+  func testPacketAmountLimit() async throws {
+    startPacket()
+    openPacketForm()
+    func openKeypad() async throws {
+      tap("packetAmount")
+      try await wait()
+      XCTAssertTrue(control("key-delete").isHittable)
+    }
+    try await openKeypad()
+    for digit in ["5", "0", "0"] { tap("key-" + digit) }
+    let warning = app.staticTexts["packetLimit"]
+    let pack = control("packMoney")
+    let total = app.staticTexts["packetTotal"]
+    XCTAssertEqual(warning.label, "单个红包金额不可超过200元")
+    XCTAssertEqual(total.label, "500.00")
+    XCTAssertTrue(control("key-delete").isHittable)
+    picture("红包金额超限")
+    func assertDismissed() async throws {
+      XCTAssertTrue(app.buttons["key-delete"].waitForNonExistence(timeout: 2))
+      try await wait()
+      XCTAssertTrue(warning.exists)
+      XCTAssertFalse(app.buttons["confirmPay"].exists)
+      XCTAssertEqual(total.label, "500.00")
+      XCTAssertEqual(control("tutor").label, "语音助手小栗，轻点语音提问，拖动换位置")
+    }
+    pack.tap()
+    try await assertDismissed()
+    picture("红包超限收起键盘")
+    pack.tap()
+    try await assertDismissed()
+    try await openKeypad()
+    app.coordinate(withNormalizedOffset: .zero)
+      .withOffset(CGVector(dx: app.frame.width * 0.9, dy: total.frame.midY)).tap()
+    try await assertDismissed()
+    try await openKeypad()
+    tap("pay")
+    try await assertDismissed()
+    let greeting = app.textFields["packetGreeting"]
+    greeting.tap()
+    try await wait()
+    greeting.typeText("你好")
+    pack.tap()
+    try await assertDismissed()
+    XCTAssertFalse(app.keyboards.firstMatch.exists)
+    XCTAssertEqual(greeting.value as? String, "你好")
+    try await openKeypad()
+    for _ in 0..<3 { tap("key-delete") }
+    for digit in ["2", "0", "0", ".", "0", "1"] { tap("key-" + digit) }
+    XCTAssertEqual(total.label, "200.01")
+    XCTAssertTrue(warning.exists)
+    tap("key-delete")
+    tap("key-0")
+    XCTAssertEqual(total.label, "200.00")
+    XCTAssertFalse(warning.exists)
+    XCTAssertTrue(pack.isEnabled)
+    tap("pay")
+    try await wait()
+    tap("packMoney")
+    XCTAssertTrue(control("confirmPay").wait(for: \.isHittable, toEqual: true, timeout: 3))
+    XCTAssertTrue(app.staticTexts["¥ 200.00"].exists)
   }
 
   func testPacketDefaultAndLargeText() async throws {

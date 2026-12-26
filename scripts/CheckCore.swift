@@ -136,6 +136,21 @@ import Foundation
     precondition(packet.apply(.selectDaughter) && packet.apply(.expand) && packet.apply(.open))
     precondition(!packet.apply(.pack) && !packet.apply(.delivered))
     precondition(packet.apply(.editAmount))
+    for (text, overLimit) in [("199.99", false), ("200", false), ("200.00", false),
+                               ("200.01", true), ("500", true), ("99999.99", true)] {
+      var sample = packet
+      for digit in text { sample.enter(String(digit)) }
+      precondition(sample.exceedsLimit == overLimit && sample.canPack != overLimit)
+      if overLimit {
+        precondition(!sample.apply(.pack) && sample.step == .amount)
+        precondition(sample.input.amount == text)
+        precondition(TutorContext(packet: sample).target?.contains("退格") == true)
+        precondition(sample.apply(.endInput) && !sample.apply(.pack) && sample.step == .form)
+        precondition(sample.apply(.editGreeting) && !sample.apply(.pack) && sample.step == .greeting)
+      } else {
+        precondition(sample.apply(.pack) && sample.step == .confirm)
+      }
+    }
     for key in ["0", ".", "0", "0"] { packet.enter(key) }
     precondition(!packet.apply(.pack))
     packet.enter("delete")

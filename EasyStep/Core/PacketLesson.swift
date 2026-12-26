@@ -3,6 +3,8 @@ import Foundation
 struct PacketLesson {
   static let title = "学会发红包"
   static let greetingPlaceholder = "恭喜发财，大吉大利"
+  static let maximumYuan = 200
+  static let limitMessage = "单个红包金额不可超过\(maximumYuan)元"
 
   enum Step {
     case inbox, chat, tools, form, amount, greeting, confirm, processing, sentWithTools, sent,
@@ -40,6 +42,11 @@ struct PacketLesson {
   }
   var delivered: Bool { step == .sentWithTools || step == .sent }
   var editing: Bool { step == .form || step == .amount || step == .greeting }
+  var exceedsLimit: Bool {
+    let value = Decimal(string: input.formatted, locale: Locale(identifier: "en_US_POSIX")) ?? 0
+    return value > Decimal(Self.maximumYuan)
+  }
+  var canPack: Bool { input.isPositive && !exceedsLimit }
 
   mutating func enter(_ key: String) {
     if step == .amount { input.enter(key) }
@@ -61,7 +68,7 @@ struct PacketLesson {
     case (.form, .editAmount), (.greeting, .editAmount): step = .amount
     case (.form, .editGreeting), (.amount, .editGreeting): step = .greeting
     case (.amount, .endInput), (.greeting, .endInput), (.confirm, .back): step = .form
-    case (_, .pack) where editing && input.isPositive: step = .confirm
+    case (_, .pack) where editing && canPack: step = .confirm
     case (.confirm, .pay): step = .processing
     case (.processing, .delivered): step = .sentWithTools
     case (.sentWithTools, .hideTools): step = .sent
@@ -82,6 +89,11 @@ extension TutorContext {
   // The typed greeting and amount stay out of the tutor request.
   init(packet: PacketLesson) {
     task = PacketLesson.title
+    if packet.exceedsLimit {
+      screen = "发红包，" + PacketLesson.limitMessage
+      target = packet.step == .amount ? "点数字键盘右上角的退格键修改金额" : "点上方金额一栏修改金额"
+      return
+    }
     switch packet.step {
     case .inbox:
       screen = "模拟微信首页"
@@ -94,10 +106,10 @@ extension TutorContext {
       target = "下方第二排最左边的红包"
     case .form:
       screen = "给女儿发红包"
-      target = packet.input.isPositive ? "可改祝福语，核对好后点塞钱进红包" : "点上方金额一栏"
+      target = packet.canPack ? "可改祝福语，核对好后点塞钱进红包" : "点上方金额一栏"
     case .amount:
       screen = "红包金额数字键盘"
-      target = packet.input.isPositive ? "点数字键盘右侧的确定" : "用数字键盘填写示例金额，如0.01元"
+      target = packet.canPack ? "点数字键盘右侧的确定" : "用数字键盘填写示例金额，如0.01元"
     case .greeting:
       screen = "正在编辑红包祝福语"
       target = "写好祝福语后点键盘完成，也可以使用默认祝福语"

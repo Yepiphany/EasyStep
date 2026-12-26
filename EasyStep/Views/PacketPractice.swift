@@ -46,7 +46,7 @@ private struct PacketForm: View {
   private var numeric: Bool { packet.step == .amount }
   private var processing: Bool { packet.step == .processing }
   private var confirming: Bool { packet.step == .confirm || processing }
-  private var ready: Bool { packet.input.isPositive }
+  private var ready: Bool { packet.canPack }
 
   var body: some View {
     GeometryReader { g in
@@ -55,11 +55,19 @@ private struct PacketForm: View {
       ZStack(alignment: .bottom) {
         VStack(spacing: 0) {
           header
-          fields(height: available)
+          if packet.exceedsLimit {
+            Text(PacketLesson.limitMessage)
+              .font(.system(size: app.large ? 18 : 15))
+              .foregroundStyle(red)
+              .frame(maxWidth: .infinity, minHeight: 35)
+              .background(Color(rgb: 0xEDCF9A))
+              .accessibilityIdentifier("packetLimit")
+          }
+          fields(height: available - (packet.exceedsLimit ? 35 : 0))
           if numeric {
             AmountKeyboard(
-              title: "确定", color: red, enabled: ready, onKey: app.packetKey,
-              submit: { app.packetStep(.endInput) }
+              title: "确定", color: red, enabled: packet.input.isPositive, highlighted: ready,
+              onKey: app.packetKey, submit: dismissInput
             ).transition(.move(edge: .bottom))
           }
         }
@@ -108,6 +116,11 @@ private struct PacketForm: View {
     app.packetStep(.back)
   }
 
+  private func dismissInput() {
+    if numeric { app.packetStep(.endInput) }
+    writing = false
+  }
+
   private var header: some View {
     ZStack {
       Text("发红包").fontWeight(.medium).accessibilityAddTraits(.isHeader)
@@ -140,6 +153,10 @@ private struct PacketForm: View {
               .lineLimit(1).minimumScaleFactor(0.58).accessibilityIdentifier("packetTotal")
           }.padding(.top, compact ? 16 : 60)
           Button {
+            guard ready else {
+              dismissInput()
+              return
+            }
             writing = false
             app.packetStep(.pack)
           } label: {
@@ -148,14 +165,14 @@ private struct PacketForm: View {
               .overlay {
                 if ready && packet.step == .form { DialHighlight(radius: 9).padding(-3) }
               }
-          }.disabled(!ready).accessibilityIdentifier("packMoney")
+          }
+          .buttonStyle(PacketButtonStyle(overLimit: packet.exceedsLimit))
+          .disabled(!packet.input.isPositive).accessibilityIdentifier("packMoney")
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
         .frame(maxWidth: .infinity, minHeight: max(0, height - 46), alignment: .top)
-        .contentShape(Rectangle())
-        .onTapGesture {
-          if numeric { app.packetStep(.endInput) }
-          if writing { writing = false }
+        .background {
+          Color.clear.contentShape(Rectangle()).onTapGesture(perform: dismissInput)
         }
       }
       .scrollBounceBehavior(.basedOnSize)
@@ -171,16 +188,16 @@ private struct PacketForm: View {
       app.packetStep(.editAmount)
     } label: {
       HStack(spacing: 2) {
-        Text("金额")
+        Text("金额").foregroundStyle(packet.exceedsLimit ? red : Color(white: 0.1))
         Spacer()
         Text("¥" + (packet.input.amount.isEmpty ? "0.00" : packet.input.amount))
-          .foregroundStyle(packet.input.amount.isEmpty ? Color(white: 0.68) : Color(white: 0.1))
+          .foregroundStyle(packet.exceedsLimit ? red : Color(white: packet.input.amount.isEmpty ? 0.68 : 0.1))
         if numeric { Color.wePay.frame(width: 1.5, height: 24) }
       }
       .padding(.horizontal, 16).frame(height: 56)
       .background(.white, in: .rect(cornerRadius: 5))
       .overlay {
-        if !ready && packet.step == .form { DialHighlight(radius: 7).padding(-2) }
+        if !packet.input.isPositive && packet.step == .form { DialHighlight(radius: 7).padding(-2) }
       }
     }
     .accessibilityLabel("金额").accessibilityValue(packet.input.formatted)
@@ -204,8 +221,7 @@ private struct PacketForm: View {
 
   private var coverField: some View {
     Button {
-      writing = false
-      if numeric { app.packetStep(.endInput) }
+      dismissInput()
       pickingCover = true
     } label: {
       HStack(spacing: 9) {
@@ -219,6 +235,15 @@ private struct PacketForm: View {
       }.padding(.horizontal, 16).frame(height: 63).background(.white, in: .rect(cornerRadius: 5))
     }.accessibilityLabel("红包封面").accessibilityValue(packet.cover.rawValue)
       .accessibilityIdentifier("packetCover")
+  }
+}
+
+private struct PacketButtonStyle: ButtonStyle {
+  let overLimit: Bool
+  @Environment(\.isEnabled) private var enabled
+
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label.opacity(overLimit ? 1 : enabled ? (configuration.isPressed ? 0.7 : 1) : 0.5)
   }
 }
 
