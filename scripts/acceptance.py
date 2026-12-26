@@ -47,7 +47,7 @@ def verify_tests(bundle, online):
     cases = list(test_cases(data["testNodes"]))
     source = (ROOT / "EasyStepTests/EasyStepTests.swift").read_text()
     expected = {name + "()" for name in re.findall(r"func (test\w+)\(", source)
-                if (name == "testOnline") == online}
+                if name.startswith("testOnline") == online}
     if (not expected or {case["test"] for case in cases} != expected
             or summary["passedTests"] != len(expected) or summary["skippedTests"]
             or summary["failedTests"] or summary["result"] != "Passed"
@@ -71,7 +71,8 @@ def simulator(directory, online, simulator_name):
         build(directory, "EasyStep-Online", *common, "EASYSTEP_EMBED_KEY=YES", "test")
     else:
         build(directory, "EasyStep", *common, "EASYSTEP_EMBED_KEY=NO",
-              "-skip-testing:EasyStepTests/EasyStepTests/testOnline", "test")
+              "-skip-testing:EasyStepTests/EasyStepTests/testOnline",
+              "-skip-testing:EasyStepTests/EasyStepTests/testOnlineVoice", "test")
     return verify_tests(result, online)
 
 
@@ -93,7 +94,7 @@ def archive(directory):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("check", choices=["core", "offline", "online", "archive"],
-                        help="Only online sends a synthetic question to the configured Tongji service.")
+                        help="Only online sends synthetic text and audio to Qwen.")
     parser.add_argument("--simulator", default="iPhone 17")
     args = parser.parse_args()
     directory = Path(tempfile.mkdtemp(prefix="easystep-acceptance-"))

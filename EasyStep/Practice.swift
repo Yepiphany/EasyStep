@@ -36,6 +36,8 @@ enum Panel {
   private(set) var dialStep = DialStep.inbox
   private var useSample = false
   var large: Bool { didSet { defaults.set(large, forKey: "large") } }
+  var qwenVoice: Bool { didSet { defaults.set(qwenVoice, forKey: "qwenVoice") } }
+  private(set) var recording: Data?
   #if DEBUG
     var testIntent = ""
   #endif
@@ -70,6 +72,12 @@ enum Panel {
     #endif
     defaults = prefs
     large = prefs.bool(forKey: "large")
+    qwenVoice = prefs.bool(forKey: "qwenVoice")
+    voice.onRecording = { [weak self] clip in
+      guard let self, self.tutorActive, self.panel == nil else { return }
+      self.recording = clip
+      self.show(.review)
+    }
     voice.onQuestion = { [weak self] in self?.heard($0) }
     voice.onIncomplete = { [weak self] text in
       guard let self, self.tutorActive, self.panel == nil else { return }
@@ -103,6 +111,7 @@ enum Panel {
       testIntent = ""
     #endif
     voice.stop()
+    recording = nil
     if clear { hint = nil }
     input = ""
     warning = ""
@@ -111,6 +120,7 @@ enum Panel {
     voice.stop()
     warning = ""
     panel = p
+    if p != .review { recording = nil }
     if p != .ask && p != .review { input = "" }
   }
   func dismiss() {
@@ -120,7 +130,7 @@ enum Panel {
       show(nil)
       goTo(.tools)
     case .denied: show(.source)
-    case .review: show(.ask)
+    case .review: show(recording == nil ? .ask : nil)
     default: show(nil)
     }
   }
@@ -339,13 +349,13 @@ enum Panel {
   func listen() {
     invalidate(clear: false)
     panel = nil
-    voice.listen()
+    voice.listen(recordOnly: qwenVoice && Classifier.configured)
   }
-  func present(_ next: Hint) {
+  func present(_ next: Hint, pcm: Data? = nil) {
     invalidate()
     panel = nil
     hint = next
-    voice.say(next)
+    voice.say(next, pcm: pcm)
   }
   private func question(_ text: String) -> Question {
     if route == .weChat {
@@ -361,17 +371,17 @@ enum Panel {
       .contains(where: text.contains) { return .continue_task }
     return nil
   }
-  private func answer(_ tag: Intent) {
-    guard route == .weChat else {
-      present(lesson.answer(tag))
-      return
-    }
+  nonisolated private static func beforeCallAnswer(_ tag: Intent, step: DialStep) -> Hint {
     switch tag {
-    case .outside: present(Hint("我只能解答视频通话相关的问题。"))
-    case .stay_off, .privacy_unclear: present(Hint("现在还没打开镜头，您可以先不拨打。"))
-    case .call_status, .sound_status: present(Hint("还没接通。这里不会拨出真实电话。"))
-    default: present(Hint(dialStep.instruction))
+    case .outside: Hint("我只能解答视频通话相关的问题。")
+    case .stay_off, .privacy_unclear: Hint("现在还没打开镜头，您可以先不拨打。")
+    case .call_status, .sound_status: Hint("还没接通。这里不会拨出真实电话。")
+    default: Hint(step.instruction)
     }
+  }
+  private func answer(_ tag: Intent, pcm: Data? = nil) {
+    let next = route == .weChat ? Self.beforeCallAnswer(tag, step: dialStep) : lesson.answer(tag)
+    present(next, pcm: pcm)
   }
   func heard(_ text: String) {
     guard tutorActive, panel == nil else { return }
@@ -384,26 +394,36 @@ enum Panel {
       review()
       return
     }
-    if text.contains("再说") || text.contains("重播") {
-      playGuide()
-      return
-    }
-    if ["点哪里", "点哪儿", "按哪个", "哪个按钮"].contains(where: text.contains) {
-      present(lesson.teaching(3))
-      return
-    }
-    if text.contains("下一步") || text.contains("接下来") {
-      present(lesson.teaching(2))
-      return
-    }
-    if text.contains("继续通话") || text.contains("继续练习") || text.contains("继续原任务") {
-      lesson.keepOff = false
-      hint = nil
-      playGuide()
+    if let command = localCommand(text) {
+      run(command)
       return
     }
     input = text
     review()
+  }
+  enum LocalCommand { case replay, point, next, resume }
+  func localCommand(_ text: String) -> LocalCommand? {
+    guard route == .call else { return nil }
+    if text.contains("再说") || text.contains("重播") { return .replay }
+    if ["点哪里", "点哪儿", "按哪个", "哪个按钮"].contains(where: text.contains) {
+      return .point
+    }
+    if text.contains("下一步") || text.contains("接下来") { return .next }
+    if text.contains("继续通话") || text.contains("继续练习") || text.contains("继续原任务") {
+      return .resume
+    }
+    return nil
+  }
+  private func run(_ command: LocalCommand) {
+    switch command {
+    case .replay:
+      present(hint ?? lesson.guidance ?? lesson.teaching(1))
+    case .point: present(lesson.teaching(3))
+    case .next: present(lesson.teaching(2))
+    case .resume:
+      lesson.keepOff = false
+      present(lesson.guidance ?? lesson.teaching(1))
+    }
   }
   func review() {
     let q = question(input)
@@ -417,21 +437,28 @@ enum Panel {
   }
   func submit() {
     let q = question(input)
-    guard tutorActive, q.valid, panel == .review else { return }
-    if let local = localIntent(input) {
-      answer(local)
-      return
+    let clip = recording
+    guard tutorActive, panel == .review, clip != nil || q.valid else { return }
+    if clip == nil {
+      if let local = localIntent(input) { answer(local); return }
+      if let command = localCommand(input) { run(command); return }
     }
     invalidate(clear: false)
     panel = nil
     let current = ticket
+    let snapshot = lesson
+    let step = route == .weChat ? dialStep : nil
     voice.phase = .waiting
     work = Task { [weak self] in
-      let response = await Classifier.classify(q)
-      let tag = try? response.get()
+      let response = await Classifier.classify(q, recording: clip) { tag in
+        if let step { return Self.beforeCallAnswer(tag, step: step).line }
+        var copy = snapshot
+        return copy.answer(tag).line
+      }
+      let result = try? response.get()
       guard let self else { return }
       switch ReplyDecision.resolve(
-        tag, requested: current, current: self.ticket,
+        result?.intent, requested: current, current: self.ticket,
         active: !Task.isCancelled && self.tutorActive && self.panel == nil)
       {
       case .drop: return
@@ -439,15 +466,28 @@ enum Panel {
         self.show(.ask)
         self.input = q.question
         self.warning = "暂时无法回答，请修改问题或稍后再试。"
+        if clip != nil { self.warning = "语音提问未成功，请重新说或输入文字。" }
+        if case .failure(.configuration) = response {
+          self.warning = "千问连接未配置或已过期，请检查设置。"
+        }
         #if DEBUG
           if CommandLine.arguments.contains("-isolated"), case .failure(let reason) = response {
             self.testIntent = String(describing: reason)
           }
         #endif
       case .answer(let tag):
-        self.answer(tag)
+        if let transcript = result?.transcript, let local = self.localIntent(transcript), local != tag {
+          self.answer(local)
+        } else if let transcript = result?.transcript, self.localIntent(transcript) == nil,
+          let command = self.localCommand(transcript) {
+          self.run(command)
+        } else {
+          self.answer(tag, pcm: result?.audio)
+        }
         #if DEBUG
-          if CommandLine.arguments.contains("-isolated") { self.testIntent = tag.rawValue }
+          if CommandLine.arguments.contains("-isolated") {
+            self.testIntent = tag.rawValue + (clip != nil && result?.audio != nil ? ":pcm" : "")
+          }
         #endif
       }
     }

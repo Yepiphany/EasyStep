@@ -10,6 +10,8 @@ final class Voice: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerDelegate 
   var onUnavailable: (() -> Void)?
   var onIncomplete: ((String) -> Void)?
   var onQuestion: ((String) -> Void)?
+  var onRecording: ((Data) -> Void)?
+  private var recordOnly = false
   var onAudioError: (() -> Void)?
   private var clips: [String: String] = [:]
   private var epoch = 0
@@ -108,7 +110,7 @@ final class Voice: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerDelegate 
       }
     }
   }
-  func say(_ hint: Hint) {
+  func say(_ hint: Hint, pcm: Data? = nil, sampleRate: Int = 24_000) {
     stop()
     activate(recording: false) { [weak self] ok in
       guard let self else { return }
@@ -117,14 +119,14 @@ final class Voice: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerDelegate 
         self.onAudioError?()
         return
       }
-      self.play(hint)
+      self.play(hint, pcm: pcm, sampleRate: sampleRate)
     }
   }
-  private func play(_ hint: Hint) {
-    if let name = clips[hint.line],
-      let url = Bundle.main.url(forResource: name, withExtension: "m4a"),
-      let audio = try? AVAudioPlayer(contentsOf: url)
-    {
+  private func play(_ hint: Hint, pcm: Data?, sampleRate: Int) {
+    let audio = pcm.flatMap { try? AVAudioPlayer(data: Self.wav($0, sampleRate: sampleRate)) }
+      ?? clips[hint.line].flatMap { Bundle.main.url(forResource: $0, withExtension: "m4a") }
+        .flatMap { try? AVAudioPlayer(contentsOf: $0) }
+    if let audio {
       player = audio
       audio.delegate = self
       audioQueue.async { [weak self] in
@@ -144,10 +146,35 @@ final class Voice: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerDelegate 
     }
     synthesize(hint)
   }
+  // AVAudioPlayer needs a WAV header. Keep both preview and reply buffers in memory.
+  private static func wav(_ pcm: Data, sampleRate: Int) -> Data {
+    var data = Data("RIFF".utf8)
+    func append<T: FixedWidthInteger>(_ value: T) {
+      withUnsafeBytes(of: value.littleEndian) { data.append(contentsOf: $0) }
+    }
+    append(UInt32(36 + pcm.count))
+    data.append(contentsOf: "WAVEfmt ".utf8)
+    append(UInt32(16))
+    append(UInt16(1))
+    append(UInt16(1))
+    append(UInt32(sampleRate))
+    append(UInt32(sampleRate * 2))
+    append(UInt16(2))
+    append(UInt16(16))
+    data.append(contentsOf: "data".utf8)
+    append(UInt32(pcm.count))
+    data.append(pcm)
+    return data
+  }
   private func synthesize(_ hint: Hint) {
     let u = AVSpeechUtterance(string: hint.line)
-    u.voice = AVSpeechSynthesisVoice(language: "zh-CN")
-    u.rate = 0.45
+    // Keep the fallback close to the bundled tutor when a recording can't play.
+    u.voice = AVSpeechSynthesisVoice.speechVoices()
+      .filter { $0.language == "zh-CN" && $0.gender == .female }
+      .max { $0.quality.rawValue < $1.quality.rawValue }
+      ?? AVSpeechSynthesisVoice(language: "zh-CN")
+    u.rate = 0.46
+    u.pitchMultiplier = 1.05
     pending = u
     synth.speak(u)
   }
@@ -181,8 +208,9 @@ final class Voice: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerDelegate 
     #endif
   }
 
-  func listen() {
+  func listen(recordOnly: Bool = false) {
     stop()
+    self.recordOnly = recordOnly
     phase = .preparing
     let v = epoch
     #if DEBUG
@@ -199,7 +227,7 @@ final class Voice: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerDelegate 
     #endif
     Task {
       guard epoch == v else { return }
-      if !useSimulatorModel {
+      if !recordOnly && !useSimulatorModel {
         guard let recognizer, recognizer.supportsOnDeviceRecognition else {
           unavailable()
           return
@@ -305,7 +333,7 @@ final class Voice: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerDelegate 
     input = SpeechInput(sampleRate: sampleRate)
     phase = .listening
     #if targetEnvironment(simulator) && canImport(whisper)
-      if useSimulatorModel { startPreview(v) }
+      if !recordOnly && useSimulatorModel { startPreview(v) }
     #endif
     timeout = Task {
       do {
@@ -346,7 +374,7 @@ final class Voice: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerDelegate 
     let initial = input?.heardSpeech == false
     let paused = input?.append(block) == true
     // Keep append and endAudio on the same actor. Do not start Speech during initial silence.
-    if installed, !useSimulatorModel, let input, input.heardSpeech {
+    if installed, !recordOnly, !useSimulatorModel, let input, input.heardSpeech {
       if initial { _ = startRecognition(v) }
       if let request, let audio = input.liveBuffer(blockSize: block.count, initial: initial) {
         request.append(audio)
@@ -365,6 +393,15 @@ final class Voice: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerDelegate 
     endCapture()
     phase = .transcribing
     let v = epoch
+    if recordOnly {
+      decoding = Task {
+        let audio = await Task.detached(priority: .userInitiated) { input.pcm16() }.value
+        guard v == epoch else { return }
+        stop()
+        if let audio, !audio.isEmpty { onRecording?(audio) } else { onIncomplete?("") }
+      }
+      return
+    }
     if let request {
       finishRecognition(request, v)
       return

@@ -152,5 +152,39 @@ import Foundation
       precondition(!Question(q, l).valid)
     }
     print("Passed intent, privacy and input checks.")
+
+    var first = QwenTurn()
+    let done: [String: Any] = ["type": "response.done", "response": ["status": "completed"]]
+    try first.accept(["type": "response.text.delta", "delta": #"{"intent":"show_"#])
+    try first.accept(["type": "response.text.delta", "delta": #"item"}"#])
+    try first.accept(done)
+    precondition(first.completed && first.input == nil)
+    try first.accept(["type": "conversation.item.input_audio_transcription.completed",
+                      "transcript": "我想给家人看花。"])
+    precondition(first.input == "我想给家人看花。" && Question.parse(Data(first.text.utf8)) == .show_item)
+    var speech = QwenTurn()
+    let chunk = Data(repeating: 1, count: 4800)
+    try speech.accept(["type": "response.audio.delta", "delta": chunk.base64EncodedString()])
+    try speech.accept(["type": "response.audio.done"])
+    try speech.accept(["type": "response.audio_transcript.done", "transcript": "打开后先看到自己"])
+    precondition(speech.audioForLine("打开后先看到自己。") == nil)
+    try speech.accept(done)
+    precondition(speech.audioForLine("打开后先看到自己。") == chunk)
+    precondition(speech.audioForLine("打开后先看到物品。") == nil)
+    let invalidEvents: [[String: Any]] = [
+      ["type": "response.done", "response": ["status": "cancelled"]],
+      ["type": "response.audio.delta", "delta": "***"],
+      ["type": "response.audio.delta", "delta": Data(count: 576_002).base64EncodedString()],
+      ["type": "conversation.item.input_audio_transcription.failed"],
+      ["type": "error"],
+    ]
+    for event in invalidEvents {
+      var invalid = QwenTurn()
+      do {
+        try invalid.accept(event)
+        preconditionFailure("Unexpected Qwen event accepted")
+      } catch QwenTurn.Invalid.event {}
+    }
+    print("Passed Qwen transcript, PCM, response status and invalid event checks.")
   }
 }

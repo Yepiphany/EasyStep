@@ -21,6 +21,10 @@ data = (root / ".env").read_bytes()
 if sys.argv[2] == "offline":
     assert not data
 else:
-    assert len(data.splitlines()) == 1 and data.startswith(b"TONGJI_API_KEY=")
-    assert data.partition(b"=")[2].strip()
+    assert b"API_KEY=" not in data and b"sk-" not in data
+    if data.startswith(b"QWEN_DEVELOPMENT_FILE="):
+        assert len(data.splitlines()) == 1 and data.rstrip().endswith(b"/.env")
+    else:
+        credential = json.loads(data)
+        assert set(credential) == {"token", "expires_at"} and credential["token"].startswith("st-")
 print("Bundle OK:", sys.argv[2], f"configuration, 4 purpose strings, assets, prompt, {len(lines)} clips.")

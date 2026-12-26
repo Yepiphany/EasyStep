@@ -15,7 +15,7 @@ import XCTest
       "testCameraDenied": "denied", "testCameraRollback": "cameraLost",
       "testListening": "voiceSample", "testRecognizerError": "voiceFailure",
       "testIncompleteSpeech": "voicePartial", "testCancelledSpeech": "voiceDelayed",
-      "testWeChatTutorContinuity": "voiceDelayed",
+      "testWeChatTutorContinuity": "voiceDelayed", "testOnlineVoice": "voiceSample",
       "testSpeechSilence": "voiceSilence", "testGuided": "voiceSilence",
       "testFreePractice": "voiceSilence", "testNoHelpMenu": "voiceSilence",
     ]
@@ -48,6 +48,8 @@ import XCTest
   private func dialDaughter() {
     tap("daughter")
     tap("chatPlus")
+    // Wait for the tools to finish sliding into place.
+    XCTAssertTrue(control("chatVideo").wait(for: \.isHittable, toEqual: true, timeout: 3))
     tap("chatVideo")
     tap("confirmVideo")
   }
@@ -424,7 +426,10 @@ import XCTest
     XCTAssertTrue(field.waitForExistence(timeout: 4))
     field.tap()
     field.typeText(text)
-    tap("核对问题")
+    // The software keyboard can still be moving the panel after typeText returns.
+    let review = control("核对问题")
+    XCTAssertTrue(review.wait(for: \.isHittable, toEqual: true, timeout: 3))
+    review.tap()
   }
   func testPrivacyAndFallback() {
     startRecovery()
@@ -601,17 +606,17 @@ import XCTest
   }
 
   func testOnline() async throws {
-    try XCTSkipUnless(app.launchArguments.contains("-liveModel"), "需显式启用同济合成问句联调")
+    try XCTSkipUnless(app.launchArguments.contains("-liveModel"), "需显式启用千问合成问句联调")
     startRecovery()
     submitExample()
     let hasIntent = NSPredicate(format: "value == %@", "show_item")
     let result = XCTNSPredicateExpectation(
       predicate: hasIntent, object: app.buttons["tutor"].firstMatch)
-    let status = await XCTWaiter.fulfillment(of: [result], timeout: 8)
+    let status = await XCTWaiter.fulfillment(of: [result], timeout: 15)
     if app.staticTexts["暂时无法回答，请修改问题或稍后再试。"].exists {
       picture("联网回退")
       let reason = app.staticTexts["暂时无法回答，请修改问题或稍后再试。"].label
-      XCTFail("同济在线请求未通过。\(reason)")
+      XCTFail("千问在线请求未通过。\(reason)")
       return
     }
     XCTAssertEqual(status, .completed)
@@ -624,5 +629,33 @@ import XCTest
     tap("flip")
     assertCompleted()
     picture("在线求助后完成")
+  }
+  func testOnlineVoice() async throws {
+    try XCTSkipUnless(app.launchArguments.contains("-liveModel"), "仅联调时发送应用自带的合成音频")
+    tap("设置")
+    let toggle = app.switches["千问语音提问"].firstMatch
+    XCTAssertTrue(toggle.waitForExistence(timeout: 4))
+    XCTAssertEqual(toggle.value as? String, "0")
+    toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+    XCTAssertEqual(toggle.value as? String, "1")
+    tap("关闭")
+    startRecovery()
+    tap("tutor")
+    XCTAssertTrue(app.staticTexts["核对语音"].waitForExistence(timeout: 20))
+    XCTAssertFalse(app.buttons["确认发送"].exists)
+    tap("试听录音")
+    XCTAssertTrue(app.buttons["停止试听"].waitForExistence(timeout: 3))
+    tap("停止试听")
+    tap("发送语音")
+    let tutor = control("tutor")
+    let result = XCTNSPredicateExpectation(
+      predicate: NSPredicate(format: "value == %@", "show_item:pcm"), object: tutor)
+    let status = await XCTWaiter.fulfillment(of: [result], timeout: 20)
+    XCTAssertEqual(status, .completed)
+    XCTAssertTrue(app.staticTexts["speechCaption"].firstMatch.wait(
+      for: \.label, toEqual: "打开后先看到自己。", timeout: 3))
+    XCTAssertFalse(control("flip").isEnabled)
+    XCTAssertEqual(control("video").label, "摄像头已关")
+    picture("千问音频回答")
   }
 }

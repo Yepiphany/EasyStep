@@ -55,6 +55,16 @@ struct SpeechInput {
     buffer(samples.suffix(initial ? max(blockSize, Int(sampleRate)) : blockSize))
   }
 
+  /// Qwen accepts little-endian mono PCM16, without a container header.
+  func pcm16() -> Data? {
+    guard let audio = converted(), let channel = audio.floatChannelData?[0] else { return nil }
+    let frames = UnsafeBufferPointer(start: channel, count: Int(audio.frameLength))
+    let samples = frames.map {
+      Int16((max(-1, min(1, $0)) * Float(Int16.max)).rounded()).littleEndian
+    }
+    return samples.withUnsafeBytes { Data($0) }
+  }
+
   /// Both local recognizers take the same mono 16 kHz utterance for a full decode.
   func converted() -> AVAudioPCMBuffer? {
     guard let firstSound, !samples.isEmpty else { return nil }

@@ -13,7 +13,7 @@ struct PanelView: View {
     case .exit: "结束通话？"
     case .fault: "镜头暂不可用"
     case .ask: "输入问题"
-    case .review: "核对问题"
+    case .review: app.recording == nil ? "核对问题" : "核对语音"
     }
   }
   var body: some View {
@@ -74,8 +74,15 @@ struct PanelView: View {
         Text(TutorOrb.title).font(.headline)
         Text("轻点头像，看到绿圈就可以说话。再点一次可以取消，拖动头像可以换位置。")
         Text("自由练习时，\(TutorOrb.name)只在您提问后回答。点右上角的小窗可以交换大小窗。")
-        Text(Classifier.configured ? "在线提问使用同济 DeepSeek。发送前请核对问题和当前状态。" : "未配置在线服务，仍可使用本机语音指引。")
-          .foregroundStyle(Color.muted)
+        if Classifier.configured {
+          Toggle("千问语音提问", isOn: $model.qwenVoice).frame(minHeight: 52)
+          Text(app.qwenVoice
+            ? "说完后可以试听。点“发送语音”才会把这次录音和练习状态发给阿里云千问。请勿说出个人信息。"
+            : "语音在本机转成文字。在线提问只向阿里云千问发送您确认的文字和练习状态。")
+            .foregroundStyle(Color.muted)
+        } else {
+          Text("千问未配置或凭证已过期，仍可使用本机语音指引。").foregroundStyle(Color.muted)
+        }
       case .pause:
         Text(app.lesson.goal).font(.headline)
         Text(app.lesson.source).foregroundStyle(Color.muted)
@@ -96,8 +103,16 @@ struct PanelView: View {
         Action("核对问题") { app.review() }
         Action("重新说", .soft, icon: "mic") { app.listen() }
       case .review:
-        Text(app.input).padding().frame(maxWidth: .infinity, alignment: .leading).background(
-          Color.mist, in: .rect(cornerRadius: 15))
+        if let recording = app.recording {
+          let previewing = app.voice.phase == .speaking
+          Action(previewing ? "停止试听" : "试听录音", .soft, icon: previewing ? "stop.fill" : "play.fill") {
+            if previewing { app.voice.stop() }
+            else { app.voice.say(Hint("试听录音"), pcm: recording, sampleRate: 16_000) }
+          }
+        } else {
+          Text(app.input).padding().frame(maxWidth: .infinity, alignment: .leading).background(
+            Color.mist, in: .rect(cornerRadius: 15))
+        }
         if app.route == .weChat {
           Text("\(app.selectedTopic.name) · \(app.dialStep.screen) · 尚未通话")
         } else {
@@ -109,10 +124,19 @@ struct PanelView: View {
           Text("\(a.topic.name) · \(a.direction)" + (a.on ? "" : a.rear ? "（记住后置）" : "（记住前置）"))
           Text((a.muted ? "麦克风已关" : "麦克风已开") + " · " + (recent[a.last] ?? "刚开始") + " · 一级解释")
         }
-        let local = app.localIntent(app.input) != nil
-        Text(local ? "这句可以在本机处理，无需发送。" : "只发送以上问题和状态给同济模型服务，不发送录音或画面。").foregroundStyle(Color.muted)
-        Action(local ? "在本机回答" : "确认发送") { app.submit() }
-        Action("修改问题", .outlined) { app.show(.ask) }
+        if app.recording != nil {
+          Text("将把本次录音和以上练习状态发给阿里云千问，不发送画面。录音里有个人信息时请取消。")
+            .foregroundStyle(Color.muted)
+          Action("发送语音") { app.submit() }
+          Action("重新说", .outlined) { app.listen() }
+          Action("改用文字", .soft) { app.show(.ask) }
+        } else {
+          let local = app.localIntent(app.input) != nil || app.localCommand(app.input) != nil
+          Text(local ? "这句可以在本机处理，无需发送。" : "只发送以上问题和状态给阿里云千问，不发送录音或画面。")
+            .foregroundStyle(Color.muted)
+          Action(local ? "在本机回答" : "确认发送") { app.submit() }
+          Action("修改问题", .outlined) { app.show(.ask) }
+        }
         Action("取消", .plain) { app.show(nil) }
       }
     }.padding(20)

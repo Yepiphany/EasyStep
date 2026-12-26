@@ -23,7 +23,7 @@ struct TutorOrb: View {
   private var phase: OrbPhase { app.voice.phase }
   private var width: CGFloat { size.width }
   private var inCall: Bool { app.route == .call }
-  private var hasControls: Bool { phase == .listening || phase == .transcribing }
+  private var hasControls: Bool { phase == .listening || phase == .transcribing || phase == .waiting }
   private var controlsY: CGFloat { inCall ? size.height * 0.59 : area.maxY - 44 }
   private var minY: CGFloat { area.minY + (inCall ? 0 : 12) }
   private var maxY: CGFloat {
@@ -96,7 +96,7 @@ struct TutorOrb: View {
           .background(Color.pine, in: Capsule())
       } else {
         ProgressView().tint(.white)
-        Text("正在转成文字")
+        Text(phase == .waiting ? "小栗正在回答" : "正在处理语音")
       }
       Button("取消") { app.tapOrb() }.frame(minWidth: 50, minHeight: 48)
     }
