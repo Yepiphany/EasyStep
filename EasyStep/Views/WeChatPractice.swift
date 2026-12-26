@@ -86,7 +86,7 @@ struct WeChatPractice: View {
 
   private func back() {
     switch step {
-    case .inbox: app.navigate(.home)
+    case .inbox: app.navigate(.videoLessons)
     case .confirm: app.goTo(.chat)
     case .chat, .tools: app.goTo(.inbox)
     }
@@ -102,7 +102,7 @@ struct WeChatPractice: View {
           Image(systemName: "chevron.left").font(.system(size: 19, weight: .regular))
             .frame(width: 48, height: navigationHeight).contentShape(Rectangle())
         }
-        .accessibilityLabel(step == .inbox ? "返回首页" : "返回微信列表")
+        .accessibilityLabel(step == .inbox ? "返回练习列表" : "返回微信列表")
         .accessibilityIdentifier("chatBack")
         Spacer()
         Button {

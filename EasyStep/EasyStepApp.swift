@@ -27,6 +27,7 @@ struct Root: View {
       ZStack {
         switch app.route {
         case .home: Home()
+        case .videoLessons: VideoLessons()
         case .weChat: WeChatPractice()
         case .result: ResultPage()
         case .call: EmptyView()

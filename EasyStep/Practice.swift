@@ -1,7 +1,7 @@
 import AVFoundation
 import SwiftUI
 
-enum Route { case home, weChat, call, callEnded, result }
+enum Route { case home, videoLessons, weChat, call, callEnded, result }
 enum Panel {
   case settings, denied, pause, exit, fault
   var coversCamera: Bool { self == .pause || self == .exit || self == .fault || self == .denied }
@@ -223,7 +223,7 @@ enum Panel {
     guard route == .call else { return }
     freeze()
     panel = nil
-    route = .home
+    route = .videoLessons
   }
   func showResult() {
     guard route == .callEnded || (route == .call && lesson.completed) else { return }

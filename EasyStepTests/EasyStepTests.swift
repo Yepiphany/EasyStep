@@ -40,6 +40,7 @@ import XCTest
     app.launchEnvironment["EASYSTEP_FIXTURE"] =
       fixtures.first(where: { name.contains($0.key) })?.value ?? "voiceUnavailable"
     app.launch()
+    tap("videoLessons")
   }
   func control(_ s: String) -> XCUIElement {
     let button = app.buttons[s].firstMatch
@@ -138,6 +139,7 @@ import XCTest
       hangUpToChat()
       XCTAssertEqual(app.staticTexts["outcome"].label, "通话已结束")
       tap("返回首页")
+      tap("videoLessons")
     }
     tap("T3")
     XCTAssertEqual(control("tutor").label, openingLabel)
@@ -308,6 +310,7 @@ import XCTest
     assertQuietPractice()
     tap("hang")
     tap("返回首页")
+    tap("videoLessons")
     tap("T1")
     assertGuide(target: "flip", opening: true)
   }
@@ -485,7 +488,7 @@ import XCTest
   }
   func testGuided() async throws {
     _ = control("T1")
-    picture("首页")
+    picture("视频通话练习列表")
     tap("T1")
     assertGuide(target: "flip", opening: true)
     XCTAssertFalse(app.staticTexts["speechCaption"].exists)
@@ -517,6 +520,7 @@ import XCTest
     XCTAssertTrue(app.staticTexts["outcome"].waitForExistence(timeout: 4))
     XCTAssertEqual(app.staticTexts["outcome"].label, "通话已结束")
     tap("返回首页")
+    tap("videoLessons")
     XCTAssertTrue(control("T1").isHittable)
   }
   private func assertGuide(target: String?, opening: Bool = false) {
@@ -531,6 +535,7 @@ import XCTest
     app.terminate()
     app.launchArguments += ["-read", "NO"]
     app.launch()
+    tap("videoLessons")
     _ = control("T1")
     XCTAssertFalse(app.buttons["reading"].exists)
     tap("设置")
@@ -561,6 +566,7 @@ import XCTest
     tap("flip")
     assertCompleted()
     tap("返回首页")
+    tap("videoLessons")
     XCTAssertTrue(control("T3").isHittable)
   }
 
@@ -689,7 +695,7 @@ import XCTest
       XCTAssertGreaterThanOrEqual(button.frame.width, 48, key)
       XCTAssertGreaterThanOrEqual(button.frame.height, 48, key)
     }
-    picture("大字首页")
+    picture("大字视频通话练习列表")
     try app.performAccessibilityAudit(for: [.hitRegion, .textClipped])
     tap("T0")
     tap("daughter")
@@ -701,6 +707,7 @@ import XCTest
     tap("confirmVideo")
     hangUpToChat()
     tap("返回首页")
+    tap("videoLessons")
     tap("T1")
     assertGuide(target: "flip", opening: true)
     for key in ["mic", "speaker", "video", "hang", "effect", "flip", "tutor", "pause"] {
@@ -719,6 +726,7 @@ import XCTest
     assertCompleted()
     picture("大字结果")
     tap("返回首页")
+    tap("videoLessons")
     XCTAssertTrue(control("T2").isHittable)
   }
 
