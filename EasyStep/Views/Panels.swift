@@ -80,14 +80,14 @@ struct PanelView: View {
         Text(app.lesson.goal).font(.headline)
         Text(app.lesson.source).foregroundStyle(Color.muted)
         Action("继续练习") { app.resume() }
-        Action("重新开始", .outlined) { app.retry() }
+        Action("重新开始", .outlined) { app.choose(app.lesson.topic) }
         Action("结束练习", .danger) { app.show(.exit) }
       case .exit:
         Action("结束练习") { app.finish() }
         Action("继续练习", .plain) { app.resume() }
       case .fault:
         Action("重试") { app.resume() }
-        Action("用样例重新练习", .outlined) { app.retry(sample: true) }
+        Action("用样例重新练习", .outlined) { app.choose(app.lesson.topic, sample: true) }
         Action("结束练习", .danger) { app.finish() }
       case .ask:
         TextField("请勿填写个人信息", text: $model.input, axis: .vertical)

@@ -44,6 +44,63 @@ import XCTest
       XCTAssertNotEqual(control(key).value as? String, "当前提示的按钮")
     }
   }
+  private func dialDaughter() {
+    tap("daughter")
+    tap("chatPlus")
+    tap("chatVideo")
+    tap("confirmVideo")
+  }
+
+  func testWeChatDialing() async throws {
+    tap("T1")
+    XCTAssertTrue(app.staticTexts["微信"].exists)
+    XCTAssertEqual(control("daughter").label, "女儿")
+    XCTAssertFalse(app.buttons["用样例画面"].exists)
+    let cue = app.staticTexts["dialHint"].firstMatch
+    XCTAssertEqual(cue.label, "请点“女儿”，打开聊天。")
+    let progress = app.descendants(matching: .any)["dialProgress"].firstMatch
+    func checkStep(_ name: String) async throws {
+      XCTAssertTrue(progress.waitForExistence(timeout: 2))
+      XCTAssertEqual(progress.value as? String, "正在播报")
+      try await wait(0.32)
+      picture(name)
+    }
+    try await checkStep("微信列表")
+    tap("daughter")
+    XCTAssertEqual(cue.label, "请点聊天框右边的加号。")
+    try await checkStep("女儿聊天")
+    tap("chatPlus")
+    XCTAssertEqual(cue.label, "请点第一排的“视频通话”。")
+    try await checkStep("更多功能")
+    tap("chatTransfer")
+    XCTAssertTrue(cue.label.contains("金色光圈"))
+    tap("chatVideo")
+    XCTAssertTrue(cue.label.contains("再点一次"))
+    try await checkStep("通话选择")
+    tap("audioCall")
+    XCTAssertTrue(cue.label.contains("只能听声音"))
+    tap("cancelCall")
+    XCTAssertTrue(control("chatVideo").isHittable)
+    tap("chatPlus")
+    XCTAssertFalse(app.buttons["chatVideo"].exists)
+    tap("chatBack")
+    XCTAssertTrue(control("daughter").isHittable)
+    tap("chatBack")
+    tap("T2")
+    tap("daughter")
+    tap("chatPlus")
+    tap("chatVideo")
+    tap("audioCall")
+    tap("confirmVideo")
+    tap("关闭")
+    XCTAssertEqual(cue.label, "请点第一排的“视频通话”。")
+    XCTAssertTrue(control("chatVideo").isHittable)
+    tap("chatVideo")
+    tap("confirmVideo")
+    tap("用样例画面")
+    assertGuide("请点右边的摄像头，打开画面。", target: "video")
+  }
+
   func testFreePractice() async throws {
     let free = control("T3")
     XCTAssertEqual(free.label, "自由练习")
@@ -57,6 +114,8 @@ import XCTest
     }
     picture("三项练习")
     free.tap()
+    XCTAssertEqual(app.descendants(matching: .any)["dialProgress"].firstMatch.value as? String, "文字提示")
+    dialDaughter()
     assertQuietPractice()
     XCTAssertTrue(control("inset").label.contains("样例画面，前置"))
     picture("自由练习")
@@ -81,18 +140,22 @@ import XCTest
     assertQuietPractice()
     tap("pause")
     tap("重新开始")
+    dialDaughter()
     assertQuietPractice()
     tap("hang")
     tap("再练一次")
+    dialDaughter()
     assertQuietPractice()
     tap("hang")
     tap("返回首页")
     tap("T1")
+    dialDaughter()
     tap("用样例画面")
     assertGuide("请点右下角的双箭头，给家人看看花。", target: "flip")
   }
   func testListeningPauseThenReview() async throws {
     tap("T3")
+    dialDaughter()
     let tutor = control("tutor")
     tutor.tap()
     let caption = app.staticTexts["speechCaption"].firstMatch
@@ -112,6 +175,7 @@ import XCTest
   }
   func testListeningSurvivesReleaseAndCancels() async throws {
     tap("T3")
+    dialDaughter()
     let tutor = control("tutor")
     let start = tutor.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
     let y = tutor.frame.midY
@@ -131,6 +195,7 @@ import XCTest
   }
   func testRecognizerErrorAfterFinish() async throws {
     tap("T3")
+    dialDaughter()
     tap("tutor")
     try await wait(2.6)
     tap("说完了")
@@ -140,6 +205,7 @@ import XCTest
   }
   func testIncompleteSpeechCanBeEdited() async throws {
     tap("T3")
+    dialDaughter()
     tap("tutor")
     try await wait(2.6)
     tap("说完了")
@@ -150,6 +216,7 @@ import XCTest
   }
   func testCancelledSpeechIgnoresLateResult() async throws {
     tap("T3")
+    dialDaughter()
     tap("tutor")
     let caption = app.staticTexts["speechCaption"].firstMatch
     XCTAssertTrue(caption.wait(for: \.label, toEqual: "我想", timeout: 2))
@@ -168,6 +235,7 @@ import XCTest
   }
   func testSpeechSilenceDoesNotSubmit() async throws {
     tap("T3")
+    dialDaughter()
     tap("tutor")
     tap("说完了")
     XCTAssertTrue(app.staticTexts["没听清，请再说一次或打字。"].waitForExistence(timeout: 3))
@@ -182,6 +250,7 @@ import XCTest
   }
   func testVoiceFallbackInFreePractice() {
     tap("T3")
+    dialDaughter()
     tap("tutor")
     XCTAssertTrue(app.staticTexts["本机语音识别不可用，请输入文字。"].waitForExistence(timeout: 3))
     XCTAssertTrue(app.textFields["您的问题"].exists)
@@ -190,6 +259,7 @@ import XCTest
   }
   func testOnlyInsetSwapsFeeds() {
     tap("T1")
+    dialDaughter()
     tap("用样例画面")
     let main = app.images["mainFeed"]
     let center = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
@@ -222,6 +292,7 @@ import XCTest
     _ = control("T1")
     picture("首页")
     tap("T1")
+    dialDaughter()
     tap("用样例画面")
     assertGuide("请点右下角的双箭头，给家人看看花。", target: "flip")
     XCTAssertEqual(app.staticTexts["speechCaption"].firstMatch.label, "请点右下角的双箭头，给家人看看花。")
@@ -247,6 +318,7 @@ import XCTest
     assertCompleted()
     picture("结果")
     tap("再练一次")
+    dialDaughter()
     tap("用样例画面")
     tap("pause")
     tap("继续练习")
@@ -277,6 +349,7 @@ import XCTest
     XCTAssertFalse(app.switches["语音引导"].exists)
     tap("关闭")
     tap("T1")
+    dialDaughter()
     XCTAssertFalse(app.switches["lessonReading"].exists)
     tap("用样例画面")
     assertGuide("请点右下角的双箭头，给家人看看花。", target: "flip")
@@ -285,10 +358,13 @@ import XCTest
     XCTAssertFalse(app.staticTexts["speechCaption"].firstMatch.exists)
     tap("pause")
     tap("重新开始")
+    dialDaughter()
+    tap("用样例画面")
     assertGuide("请点右下角的双箭头，给家人看看花。", target: "flip")
   }
   func testAutomaticRecoveryGuide() {
     tap("T2")
+    dialDaughter()
     tap("用样例画面")
     assertGuide("请点右边的摄像头，打开画面。", target: "video")
     picture("进入恢复练习")
@@ -332,6 +408,7 @@ import XCTest
   }
   func testNoHelpMenuAndTapStartsSpeech() {
     tap("T3")
+    dialDaughter()
     tap("pause")
     XCTAssertFalse(app.buttons["点选帮助"].exists)
     tap("继续练习")
@@ -365,6 +442,7 @@ import XCTest
   }
   func startRecovery() {
     tap("T2")
+    dialDaughter()
     XCTAssertFalse(app.switches["lessonReading"].exists)
     tap("用样例画面")
   }
@@ -376,6 +454,7 @@ import XCTest
   }
   func testCameraDenied() {
     tap("T2")
+    dialDaughter()
     let sample = control("用样例画面")
     let camera = control("用本机镜头")
     XCTAssertEqual(sample.frame.size, camera.frame.size)
@@ -390,6 +469,7 @@ import XCTest
   }
   func testCameraRollback() async throws {
     tap("T1")
+    dialDaughter()
     tap("用本机镜头")
     let flip = control("flip")
     XCTAssertTrue(flip.wait(for: \.isEnabled, toEqual: true, timeout: 4))
@@ -402,6 +482,7 @@ import XCTest
     XCTAssertTrue(app.staticTexts["镜头暂不可用"].waitForExistence(timeout: 5))
     picture("模拟双镜头失败")
     tap("用样例重新练习")
+    dialDaughter()
     XCTAssertTrue(control("inset").label.contains("样例画面，前置"))
     tap("flip")
     try await wait()
@@ -448,6 +529,12 @@ import XCTest
     picture("大字首页")
     try app.performAccessibilityAudit(for: [.hitRegion, .textClipped])
     tap("T1")
+    tap("daughter")
+    tap("chatPlus")
+    try await wait(0.4)
+    picture("大字更多功能")
+    tap("chatVideo")
+    tap("confirmVideo")
     tap("用样例画面")
     assertGuide("请点右下角的双箭头，给家人看看花。", target: "flip")
     for key in ["mic", "speaker", "video", "hang", "effect", "flip", "tutor", "pause"] {

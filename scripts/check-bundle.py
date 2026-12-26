@@ -14,7 +14,7 @@ for purpose in ("Camera", "Microphone", "Motion", "SpeechRecognition"):
 assert (root / "Assets.car").stat().st_size
 assert (root / "IntentPrompt.txt").stat().st_size
 lines = json.loads((root / "lines.json").read_text(encoding="utf-8"))
-assert len(lines) == 41 and len(set(lines.values())) == len(lines)
+assert len(lines) == 45 and len(set(lines.values())) == len(lines)
 for clip in lines.values():
     assert (root / (clip + ".m4a")).stat().st_size
 data = (root / ".env").read_bytes()

@@ -24,6 +24,7 @@ struct Root: View {
       Group {
         switch app.route {
         case .home: Home()
+        case .weChat: WeChatPractice()
         case .result: ResultPage()
         case .call: CallPage()
         }

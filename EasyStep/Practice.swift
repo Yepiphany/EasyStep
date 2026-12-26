@@ -1,7 +1,19 @@
 import AVFoundation
 import SwiftUI
 
-enum Route { case home, call, result }
+enum Route { case home, weChat, call, result }
+enum DialStep: Int, CaseIterable {
+  case inbox, chat, tools, confirm
+
+  var instruction: String {
+    switch self {
+    case .inbox: "请点“女儿”，打开聊天。"
+    case .chat: "请点聊天框右边的加号。"
+    case .tools: "请点第一排的“视频通话”。"
+    case .confirm: "再点一次“视频通话”，和女儿通话。"
+    }
+  }
+}
 enum Panel {
   case settings, source, denied, pause, exit, fault, ask, review
   var coversCamera: Bool { self == .pause || self == .exit || self == .fault }
@@ -11,7 +23,9 @@ enum Panel {
   var route = Route.home
   var panel: Panel?
   var lesson = Lesson()
-  private var selectedTopic = Topic.flip
+  private(set) var selectedTopic = Topic.flip
+  private(set) var dialStep = DialStep.inbox
+  private var useSample = false
   var large: Bool { didSet { defaults.set(large, forKey: "large") } }
   #if DEBUG
     var testIntent = ""
@@ -103,11 +117,23 @@ enum Panel {
     panel = nil
     route = to
   }
-  func choose(_ topic: Topic) {
+  func choose(_ topic: Topic, sample: Bool = false) {
     selectedTopic = topic
-    if topic == .free {
+    useSample = sample || topic == .free
+    navigate(.weChat)
+    goTo(.inbox)
+  }
+  func goTo(_ step: DialStep) {
+    guard route == .weChat, panel == nil else { return }
+    dialStep = step
+    if selectedTopic != .free { voice.say(Hint(step.instruction)) }
+  }
+  func confirmVideo() {
+    guard route == .weChat, dialStep == .confirm, panel == nil else { return }
+    if useSample {
       begin(live: false)
     } else {
+      dialStep = .tools
       show(.source)
     }
   }
@@ -207,9 +233,6 @@ enum Panel {
     panel = nil
     route = showResult ? .result : .home
     if showResult && lesson.completed { voice.say(Hint(lesson.resultTitle)) }
-  }
-  func retry(sample: Bool = false) {
-    begin(live: lesson.live && !sample)
   }
   func capture(rear: Bool, action: Control?, rollback: Bool = false) {
     busy = true

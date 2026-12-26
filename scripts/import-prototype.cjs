@@ -11,6 +11,9 @@ for(const [i,[key,v]] of Object.entries(clips).entries()){
  fs.writeFileSync(out+name+'.m4a',Buffer.from(v,'base64'))
  map[key]=name
 }
+// Keep the native app's pre-call instructions when refreshing the original clips.
+const existing=JSON.parse(fs.readFileSync(out+'lines.json','utf8'))
+for(const [line,name] of Object.entries(existing)) if(name.startsWith('chat')) map[line]=name
 fs.writeFileSync(out+'lines.json',JSON.stringify(map,null,2))
 ;(async()=>{
 const browser=await chromium.launch({channel:'chrome',headless:true})
