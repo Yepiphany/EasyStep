@@ -68,6 +68,23 @@ import XCTest
     tap("confirmVideo")
   }
 
+  private func assertCallOptionsVisible() {
+    let screen = app.windows.firstMatch.frame
+    let video = control("confirmVideo")
+    let audio = control("audioCall")
+    let cancel = control("cancelCall")
+    for button in [video, audio, cancel] {
+      XCTAssertTrue(button.isHittable, button.label)
+      XCTAssertTrue(screen.contains(button.frame), button.label)
+      XCTAssertEqual(button.frame.width, screen.width, accuracy: 1)
+      XCTAssertGreaterThanOrEqual(button.frame.height, 48)
+    }
+    XCTAssertLessThanOrEqual(video.frame.maxY, audio.frame.minY + 1)
+    XCTAssertLessThan(audio.frame.maxY, cancel.frame.minY)
+    XCTAssertEqual(video.frame.height, audio.frame.height, accuracy: 1)
+    XCTAssertLessThan(control("tutor").frame.maxY, video.frame.minY)
+  }
+
   func testPracticeEntrances() {
     let entries = ["进入视频通话", "给家人看花", "重新打开画面", "自由练习"]
     var bottom: CGFloat = 0
@@ -129,6 +146,7 @@ import XCTest
     XCTAssertEqual(tutor.label, guidanceLabel)
     tap("chatVideo")
     checkStep("通话选择", "confirmVideo")
+    assertCallOptionsVisible()
     tap("audioCall")
     XCTAssertEqual(tutor.label, guidanceLabel)
     tap("cancelCall")
@@ -608,6 +626,8 @@ import XCTest
     try await wait(0.4)
     picture("大字更多功能")
     tap("chatVideo")
+    assertCallOptionsVisible()
+    picture("大字通话选择")
     tap("confirmVideo")
     tap("finishDial")
     tap("返回首页")

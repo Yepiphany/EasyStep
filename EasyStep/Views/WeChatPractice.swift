@@ -10,6 +10,7 @@ struct WeChatPractice: View {
   private var expanded: Bool { step == .tools }
   private let canvas = Color(rgb: 0xEDEDED)
   private let toolbar = Color(rgb: 0xF7F7F7)
+  private let dimming = Color.black.opacity(0.5)
   private let green = Color(rgb: 0x07C160)
   private var latest: String {
     app.selectedTopic == .dial ? "有空吗？咱们打个视频吧" : "这会儿有空，咱们视频聊聊吧"
@@ -28,7 +29,7 @@ struct WeChatPractice: View {
       .accessibilityHidden(step == .confirm)
       .overlay {
         if step == .confirm {
-          Color.black.opacity(0.5).ignoresSafeArea(edges: .top)
+          dimming.ignoresSafeArea(edges: .top)
             .onTapGesture { move(.tools) }
             .accessibilityHidden(true)
         }
@@ -309,13 +310,15 @@ struct WeChatPractice: View {
   }
 
   private var callOptions: some View {
-    VStack(spacing: 0) {
+    let sheet = UnevenRoundedRectangle(topLeadingRadius: 14, topTrailingRadius: 14)
+    let rowHeight: CGFloat = 53
+    return VStack(spacing: 0) {
       Button(action: app.confirmVideo) {
         HStack(spacing: 8) {
           Image("ChatVideo").resizable().scaledToFit().frame(width: 18, height: 18)
           Text("视频通话")
         }
-        .frame(maxWidth: .infinity).frame(height: 56).contentShape(Rectangle())
+        .frame(maxWidth: .infinity, minHeight: rowHeight).contentShape(Rectangle())
         .overlay { DialHighlight(radius: 11).padding(.horizontal, 7).padding(.vertical, 4) }
       }
       .accessibilityLabel("视频通话")
@@ -328,7 +331,7 @@ struct WeChatPractice: View {
           Image(systemName: "phone.fill").font(.system(size: 16))
           Text("语音通话")
         }
-        .frame(maxWidth: .infinity).frame(height: 54).contentShape(Rectangle())
+        .frame(maxWidth: .infinity, minHeight: rowHeight).contentShape(Rectangle())
       }
       .accessibilityLabel("语音通话")
       .accessibilityIdentifier("audioCall")
@@ -336,15 +339,16 @@ struct WeChatPractice: View {
       Button {
         move(.tools)
       } label: {
-        Text("取消").frame(maxWidth: .infinity, minHeight: 56).contentShape(Rectangle())
+        Text("取消").frame(maxWidth: .infinity, minHeight: rowHeight).contentShape(Rectangle())
       }
       .accessibilityIdentifier("cancelCall")
     }
-    .background(.white)
-    .clipShape(.rect(topLeadingRadius: 14, topTrailingRadius: 14))
-    .background(alignment: .bottom) {
-      Color.clear.frame(height: 10).background(.white, ignoresSafeAreaEdges: .bottom)
-    }
+    .padding(.bottom, 3)
+    .fixedSize(horizontal: false, vertical: true)
+    .clipShape(sheet)
+    // Keep the buttons above the home indicator and extend only the sheet's fill to the edge.
+    .background { sheet.fill(.white).ignoresSafeArea(edges: .bottom) }
+    .background(dimming, ignoresSafeAreaEdges: [])
   }
 }
 
