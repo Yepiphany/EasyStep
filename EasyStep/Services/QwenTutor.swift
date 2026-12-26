@@ -40,6 +40,10 @@ enum QwenTutor {
                       output: @escaping Output) async throws {
     #if DEBUG
       if simulated {
+        if case .feedback = input { throw Failure.timeout }
+        if case .voice = input, CommandLine.arguments.contains("-offlineQuestion") {
+          throw URLError(.notConnectedToInternet)
+        }
         if case .voice = input,
           let transcript = ProcessInfo.processInfo.environment["EASYSTEP_TEST_TRANSCRIPT"] {
           var turn = QwenTurn(input: input)
@@ -151,8 +155,7 @@ private struct QwenSession {
   func respond(to input: TutorInput, in context: TutorContext, prompt: String,
                output: @escaping QwenTutor.Output) async throws {
     try await waitFor("session.created")
-    let state = String(decoding: try JSONEncoder().encode(context), as: UTF8.self)
-    try await configure(prompt + "\n本轮任务：\(input.mode.rawValue)。当前界面状态：\(state)")
+    try await configure(input.instructions(prompt: prompt, context: context))
     switch input {
     case .introduction:
       try await text("练习刚开始。请依次介绍自己、说明本关目标和向您提问的方法。若有固定目标，最后提示第一步。")
@@ -160,6 +163,8 @@ private struct QwenSession {
       try await text("根据当前页面给出本步引导。")
     case .redirect(let control):
       try await text("刚才误点了“\(control)”，页面未变。请纠正这一步。")
+    case .feedback:
+      try await text("请简短说明这次语音提问遇到的问题和解决办法。")
     case .voice(let recording):
       guard !recording.isEmpty, recording.count <= 30 * 32_000, recording.count.isMultiple(of: 2)
       else { throw QwenTurn.Invalid.question }

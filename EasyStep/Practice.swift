@@ -332,13 +332,17 @@ enum Panel {
     case .preparing, .listening, .recorded, .encoding, .waiting: invalidate()
     }
   }
-  private func feedback(_ issue: VoiceIssue) {
+  private func feedback(_ issue: VoiceIssue, speak: Bool = true) {
     guard tutorActive, panel == nil else { return }
     if active { highlight = lesson.target }
     lastReply = issue.status
     voice.display(issue.status, phase: .feedback)
-    UIAccessibility.post(notification: .announcement, argument: issue.status)
-    voice.finishReply()
+    if speak, issue != .offline, QwenTutor.configured, !UIAccessibility.isVoiceOverRunning {
+      request(.feedback(issue))
+    } else {
+      UIAccessibility.post(notification: .announcement, argument: issue.status)
+      voice.finishReply()
+    }
   }
 
   private func listen() {
@@ -374,6 +378,7 @@ enum Panel {
     case .introduction: voice.phase = .introducing
     case .guidance: voice.phase = .guiding
     case .answer: voice.phase = .waiting
+    case .feedback: voice.phase = .feedback
     }
     work = Task { [weak self] in
       do {
@@ -401,6 +406,11 @@ enum Panel {
           self.route == screen, self.panel == overlay else { return }
         self.work = nil
         self.voice.stop()
+        // Never retry a failed feedback turn or resend the user's recording.
+        if case .feedback(let issue) = input {
+          self.feedback(issue, speak: false)
+          return
+        }
         if input.automatic {
           self.lastReply = ""
           if self.notice.isEmpty && self.route != .result {

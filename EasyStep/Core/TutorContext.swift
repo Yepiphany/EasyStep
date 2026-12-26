@@ -22,15 +22,20 @@ enum DialStep {
   }
 }
 
-enum VoiceIssue {
-  case unheard, microphone, invalidQuestion, timeout, offline, unavailable
+enum VoiceIssue: String {
+  case unheard = "未听清提问"
+  case microphone = "麦克风不可用"
+  case invalidQuestion = "问题太长或可能包含个人信息"
+  case timeout = "等待回答超时"
+  case offline = "网络中断"
+  case unavailable = "暂时无法回答"
 
   var status: String {
     switch self {
     case .unheard: "没听清，请点我的头像再说一次。"
     case .microphone: "麦克风不可用，请检查手机的麦克风权限。"
     case .invalidQuestion: "请点我的头像，简短提问，别说个人信息。"
-    case .timeout: "这次没等到回答，请点我的头像再试一次。"
+    case .timeout: "我没能及时回答，请点我的头像再试一次。"
     case .offline: "网络连接中断，请联网后点我的头像重试。"
     case .unavailable: "暂时无法回答，请稍后点我的头像再试。"
     }
@@ -38,18 +43,20 @@ enum VoiceIssue {
 }
 
 enum TutorInput {
-  case introduction, guide, redirect(String), voice(Data)
+  case introduction, guide, redirect(String), voice(Data), feedback(VoiceIssue)
 
   enum Mode: String {
     case introduction = "练习开场"
     case guidance = "操作引导"
     case answer = "回答用户的问题"
+    case feedback = "语音提问失败反馈"
 
     var timeout: Int {
       switch self {
       case .introduction: 30
       case .guidance: 14
       case .answer: 22
+      case .feedback: 8
       }
     }
   }
@@ -59,10 +66,21 @@ enum TutorInput {
     case .introduction: .introduction
     case .guide, .redirect: .guidance
     case .voice: .answer
+    case .feedback: .feedback
     }
   }
 
-  var automatic: Bool { mode != .answer }
+  var automatic: Bool { mode == .introduction || mode == .guidance }
+
+  func instructions(prompt: String, context: TutorContext) throws -> String {
+    let task = prompt + "\n本轮任务：\(mode.rawValue)。"
+    // Feedback gets a new session with just the failure category.
+    if case .feedback(let issue) = self {
+      return task + "失败原因：\(issue.rawValue)。"
+    }
+    let state = String(decoding: try JSONEncoder().encode(context), as: UTF8.self)
+    return task + "当前界面状态：\(state)"
+  }
 
   static func valid(_ text: String) -> Bool {
     let s = text.precomposedStringWithCompatibilityMapping.replacingOccurrences(

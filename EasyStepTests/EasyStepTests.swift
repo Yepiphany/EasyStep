@@ -18,11 +18,13 @@ import XCTest
       app.launchEnvironment["EASYSTEP_TEST_TRANSCRIPT"] = "保持关闭"
     } else if name.contains("testPrivateInputBlocked") {
       app.launchEnvironment["EASYSTEP_TEST_TRANSCRIPT"] = "0000-0000"
+    } else if name.contains("testOfflineQuestion") {
+      app.launchArguments.append("-offlineQuestion")
     }
     let fixtures = [
       "testPrivacyAndFallback": "voiceManual", "testPrivateInputBlocked": "voiceManual",
       "testTimeoutAndStaleAnswer": "voiceManual", "testBackgroundAndCancel": "voiceManual",
-      "testWeChatTutorQuestion": "voiceManual",
+      "testWeChatTutorQuestion": "voiceManual", "testOfflineQuestion": "voiceManual",
       "testCameraDenied": "denied", "testCameraRollback": "cameraLost",
       "testListeningPause": "voiceSample", "testListeningSurvives": "voiceManual",
       "testManualFinish": "voiceManual", "testVoiceTimeout": "voiceSample",
@@ -331,6 +333,14 @@ import XCTest
     XCTAssertTrue(control("说完了").isHittable)
     XCTAssertFalse(app.staticTexts["speechCaption"].exists)
     tap("取消")
+    XCTAssertFalse(app.staticTexts["speechCaption"].exists)
+  }
+  func testOfflineQuestionKeepsPracticeInteractive() {
+    tap("T0")
+    sendVoiceQuestion()
+    assertFeedback("网络")
+    tap("daughter")
+    XCTAssertTrue(control("chatPlus").isHittable)
     XCTAssertFalse(app.staticTexts["speechCaption"].exists)
   }
   func testSpeechSilenceDoesNotSubmit() async throws {
@@ -657,9 +667,17 @@ import XCTest
       object: control("tutor"))
     let status = await XCTWaiter.fulfillment(of: [introduction], timeout: 30)
     XCTAssertEqual(status, .completed)
+    // This isolated process simulates an unavailable microphone, so only the issue is sent.
+    tap("tutor")
+    await expectQwenSpeech()
+    let feedback = XCTNSPredicateExpectation(
+      predicate: NSPredicate(format: "value CONTAINS '麦克风'"), object: control("tutor"))
+    let feedbackStatus = await XCTWaiter.fulfillment(of: [feedback], timeout: 10)
+    XCTAssertEqual(feedbackStatus, .completed)
+    XCTAssertFalse(app.staticTexts["输入问题"].exists)
     XCTAssertFalse(control("flip").isEnabled)
     XCTAssertEqual(control("video").label, "摄像头已关")
-    picture("在线介绍后画面仍关闭")
+    picture("小栗提示检查麦克风")
     tap("video")
     tap("flip")
     try await wait()
