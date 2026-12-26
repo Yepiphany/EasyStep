@@ -4,6 +4,7 @@ import XCTest
   let app = XCUIApplication()
   private let openingLabel = "小栗正在准备练习介绍，轻点语音提问"
   private let guidanceLabel = "正在生成引导，轻点语音提问"
+  private let silenceReply = "没听清您说的话，请再点一下小栗头像。"
   override func setUp() {
     super.setUp()
     continueAfterFailure = false
@@ -20,6 +21,8 @@ import XCTest
       app.launchEnvironment["EASYSTEP_TEST_TRANSCRIPT"] = "0000-0000"
     } else if name.contains("testOfflineQuestion") {
       app.launchArguments.append("-offlineQuestion")
+    } else if name.contains("testSpeechSilenceSingleCaption") {
+      app.launchEnvironment["EASYSTEP_TEST_FEEDBACK"] = silenceReply
     }
     let fixtures = [
       "testPrivacyAndFallback": "voiceManual", "testPrivateInputBlocked": "voiceManual",
@@ -383,6 +386,24 @@ import XCTest
     tap("daughter")
     XCTAssertTrue(control("chatPlus").isHittable)
     XCTAssertFalse(app.staticTexts["speechCaption"].exists)
+  }
+  func testSpeechSilenceSingleCaption() async throws {
+    tap("T3")
+    tap("daughter")
+    sendVoiceQuestion()
+    let caption = app.staticTexts["speechCaption"].firstMatch
+    XCTAssertFalse(caption.exists)
+    XCTAssertEqual(control("tutor").value as? String, "")
+    assertFeedback(silenceReply)
+    XCTAssertEqual(caption.label, silenceReply)
+    tap("tutor")
+    XCTAssertFalse(caption.exists)
+    tap("说完了")
+    tap("tutor")
+    try await wait(2)
+    XCTAssertTrue(control("说完了").isHittable)
+    XCTAssertFalse(caption.exists)
+    tap("取消")
   }
   func testSpeechSilenceDoesNotSubmit() async throws {
     tap("T3")

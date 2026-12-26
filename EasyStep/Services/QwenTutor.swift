@@ -40,7 +40,20 @@ enum QwenTutor {
                       output: @escaping Output) async throws {
     #if DEBUG
       if simulated {
-        if case .feedback = input { throw Failure.timeout }
+        if case .feedback(let issue) = input {
+          guard issue == .unheard,
+            let reply = ProcessInfo.processInfo.environment["EASYSTEP_TEST_FEEDBACK"]
+          else { throw Failure.timeout }
+          var turn = QwenTurn(input: input)
+          for update in try turn.accept(["type": "response.audio_transcript.done", "transcript": reply]) {
+            await output(update)
+          }
+          try await Task.sleep(for: .seconds(1.5))
+          for update in try turn.accept(["type": "response.done", "response": ["status": "completed"]]) {
+            await output(update)
+          }
+          return
+        }
         if case .voice = input, CommandLine.arguments.contains("-offlineQuestion") {
           throw URLError(.notConnectedToInternet)
         }

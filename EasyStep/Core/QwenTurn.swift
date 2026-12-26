@@ -10,6 +10,7 @@ struct QwenTurn {
     case audio(Data)
   }
   private var waitingForInput: Bool
+  private let isFeedback: Bool
   private let audioLimit: Int
   private var buffered = Data()
   private var audioBytes = 0
@@ -22,6 +23,7 @@ struct QwenTurn {
 
   init(input: TutorInput) {
     if case .voice = input { waitingForInput = true } else { waitingForInput = false }
+    isFeedback = input.mode == .feedback
     // The opening includes the goal and how to ask for help, so allow a longer spoken turn.
     audioLimit = 48_000 * (input.mode == .introduction ? 30 : 20)
   }
@@ -80,6 +82,12 @@ struct QwenTurn {
     guard text.count <= 160, spoken.count <= 160, !caption.hasPrefix("{"),
       !caption.hasPrefix("```") else { throw Invalid.event }
     guard !waitingForInput else { return [] }
+    // Publish a short retry prompt once, with its spoken transcript. If the turn fails,
+    // the local fallback will be the only message the user sees.
+    if isFeedback {
+      guard completed else { return [] }
+      release = true
+    }
     if !caption.isEmpty && (release || previous != caption) { updates.append(.caption(caption)) }
     if !buffered.isEmpty, buffered.count.isMultiple(of: 2) {
       updates.append(.audio(buffered))

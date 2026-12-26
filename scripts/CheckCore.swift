@@ -168,12 +168,27 @@ import Foundation
     let guidance = try TutorInput.guide.instructions(prompt: "test", context: inbox)
     precondition(guidance.contains(inbox.screen) && !inboxFeedback.contains(inbox.screen))
     var retry = QwenTurn(input: feedback)
-    let retryCaption = try retry.accept(fragment)
-    let retryAudio = try retry.accept(audio)
-    precondition(retryCaption.count == 1 && retryAudio.count == 1)
-    _ = try retry.accept(["type": "response.audio.done"])
-    _ = try retry.accept(done)
-    precondition(retry.finished)
+    let draft: [String: Any] = ["type": "response.text.done", "text": "draft"]
+    for event in [draft, fragment, audio, ["type": "response.audio_transcript.done", "transcript": "AB"],
+                  ["type": "response.audio.done"]] {
+      let pending = try retry.accept(event)
+      precondition(pending.isEmpty && !retry.finished)
+    }
+    var failedRetry = retry
+    do {
+      _ = try failedRetry.accept(["type": "response.done", "response": ["status": "failed"]])
+      preconditionFailure("Failed feedback must leave the local fallback as the only reply")
+    } catch QwenTurn.Invalid.event {}
+    let reply = try retry.accept(done)
+    guard retry.finished, reply.count == 2, case .caption("AB") = reply.first,
+      case .audio(let retryPCM) = reply.last, retryPCM == chunk
+    else { fatalError("Expected one final feedback caption and matching audio") }
+    var textOnly = QwenTurn(input: feedback)
+    let pending = try textOnly.accept(draft)
+    let final = try textOnly.accept(done)
+    guard pending.isEmpty, final.count == 1, case .caption("draft") = final.first
+    else { fatalError("Expected one text-only feedback caption") }
+    print("Passed single feedback, interrupted feedback and text-only feedback checks.")
     var text = QwenTurn(input: .guide)
     _ = try text.accept(["type": "response.text.done", "text": "T"])
     _ = try text.accept(done)
