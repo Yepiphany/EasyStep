@@ -332,17 +332,21 @@ enum Panel {
     case .preparing, .listening, .recorded, .encoding, .waiting: invalidate()
     }
   }
-  private func feedback(_ issue: VoiceIssue, speak: Bool = true) {
+  private func feedback(_ issue: VoiceIssue) {
     guard tutorActive, panel == nil else { return }
     if active { highlight = lesson.target }
-    lastReply = issue.status
-    voice.display(issue.status, phase: .feedback)
-    if speak, issue != .offline, QwenTutor.configured, !UIAccessibility.isVoiceOverRunning {
+    if issue != .offline, QwenTutor.configured, !UIAccessibility.isVoiceOverRunning {
       request(.feedback(issue))
     } else {
-      UIAccessibility.post(notification: .announcement, argument: issue.status)
-      voice.finishReply()
+      showLocalFeedback(issue)
     }
+  }
+
+  private func showLocalFeedback(_ issue: VoiceIssue) {
+    lastReply = issue.status
+    voice.display(issue.status, phase: .feedback)
+    UIAccessibility.post(notification: .announcement, argument: issue.status)
+    voice.finishReply()
   }
 
   private func listen() {
@@ -376,9 +380,8 @@ enum Panel {
     let overlay = panel
     switch input.mode {
     case .introduction: voice.phase = .introducing
-    case .guidance: voice.phase = .guiding
+    case .guidance, .feedback: voice.phase = .guiding
     case .answer: voice.phase = .waiting
-    case .feedback: voice.phase = .feedback
     }
     work = Task { [weak self] in
       do {
@@ -408,7 +411,7 @@ enum Panel {
         self.voice.stop()
         // Never retry a failed feedback turn or resend the user's recording.
         if case .feedback(let issue) = input {
-          self.feedback(issue, speak: false)
+          self.showLocalFeedback(issue)
           return
         }
         if input.automatic {
