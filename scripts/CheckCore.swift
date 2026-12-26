@@ -73,11 +73,25 @@ import Foundation
     }
     precondition(Topic.allCases == [.dial, .flip, .recover, .free])
     precondition(Topic.allCases.filter(\.startsInCall) == [.flip, .recover])
-    let connected = Lesson(.dial)
-    precondition(connected.completed && !connected.live && connected.target == nil)
+    var connected = Lesson(.dial)
+    precondition(!connected.completed && !connected.live && connected.target == .hang)
     let call = TutorContext(lesson: connected, swapped: false, speaker: true,
                             effect: false, lastAction: nil)
-    precondition(call.target == nil && call.controls != nil)
+    precondition(call.target == "hang" && call.screen == "模拟视频通话中")
+    for action in [Control.mic, .flip, .flip, .camera] {
+      connected.apply(action)
+      precondition(!connected.completed && connected.target == .hang)
+    }
+    connected.apply(.hang)
+    precondition(connected.completed && connected.target == nil && connected.resultTitle == "已完成")
+    let result = TutorContext(lesson: connected, swapped: false, speaker: true,
+                              effect: false, lastAction: nil)
+    precondition(result.screen == "练习完成" && result.target == nil && result.controls == nil)
+    for topic in [Topic.flip, .recover, .free] {
+      var earlyExit = Lesson(topic)
+      earlyExit.apply(.hang)
+      precondition(!earlyExit.completed && earlyExit.resultTitle == "通话已结束")
+    }
     var recovery = Lesson(.recover)
     recovery.setSource(live: true)
     precondition(recovery.live && !recovery.on)

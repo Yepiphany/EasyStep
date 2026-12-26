@@ -26,7 +26,7 @@ struct TutorOrb: View {
   private var controlsY: CGFloat { inCall ? size.height * 0.59 : area.maxY - 44 }
   private var minY: CGFloat { area.minY + (inCall ? 0 : 12) }
   private var maxY: CGFloat {
-    phase.showsControls || (inCall && app.lesson.topic == .dial) ? controlsY - 44 : area.maxY - (inCall ? 0 : 12)
+    phase.showsControls ? controlsY - 44 : area.maxY - (inCall ? 0 : 12)
   }
   private var captionBottom: CGFloat { inCall ? controlsY - 44 : maxY }
   private var feedback: String {

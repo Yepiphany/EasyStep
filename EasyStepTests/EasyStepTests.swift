@@ -58,7 +58,7 @@ import XCTest
     let tutor = control("tutor")
     XCTAssertEqual(tutor.label, "语音助手小栗，轻点语音提问，拖动换位置")
     XCTAssertTrue((tutor.value as? String ?? "").isEmpty)
-    for key in ["video", "flip", "mic"] {
+    for key in ["video", "flip", "mic", "hang"] {
       XCTAssertNotEqual(control(key).value as? String, "当前提示的按钮")
     }
   }
@@ -183,12 +183,14 @@ import XCTest
     tap("chatBack")
     tap("T0")
     dialDaughter()
-    XCTAssertTrue(control("finishDial").isHittable)
+    XCTAssertFalse(app.buttons["finishDial"].exists)
     XCTAssertTrue(control("hang").isHittable)
     XCTAssertFalse(app.buttons["用样例画面"].exists)
-    assertGuide(target: nil)
+    assertGuide(target: "hang")
     picture("已接通")
-    tap("finishDial")
+    tap("mic")
+    assertGuide(target: "hang")
+    tap("hang")
     assertCompleted()
     tap("再来一次")
     XCTAssertEqual(control("tutor").label, openingLabel)
@@ -495,7 +497,7 @@ import XCTest
   private func assertGuide(target: String?, opening: Bool = false) {
     XCTAssertTrue(control("tutor").wait(
       for: \.label, toEqual: opening ? openingLabel : guidanceLabel, timeout: 4))
-    for key in ["video", "flip", "mic"] {
+    for key in ["video", "flip", "mic", "hang"] {
       XCTAssertEqual(control(key).value as? String == "当前提示的按钮", key == target, key)
     }
   }
@@ -672,7 +674,7 @@ import XCTest
     assertCallOptionsVisible()
     picture("大字通话选择")
     tap("confirmVideo")
-    tap("finishDial")
+    tap("hang")
     tap("返回首页")
     tap("T1")
     assertGuide(target: "flip", opening: true)

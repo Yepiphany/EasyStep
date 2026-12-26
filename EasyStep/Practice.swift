@@ -177,7 +177,7 @@ enum Panel {
   }
   func ready() {
     runningSince = ProcessInfo.processInfo.systemUptime
-    guide(justConnected: accumulated == 0)
+    guide()
   }
   func freeze() {
     if let now = runningSince { accumulated += ProcessInfo.processInfo.systemUptime - now }
@@ -245,6 +245,12 @@ enum Panel {
       })
   }
   func operate(_ c: Control) {
+    // Hanging up must remain available even during a camera change.
+    if c == .hang {
+      guard route == .call, panel == nil else { return }
+      commit(c)
+      return
+    }
     guard active, panel == nil, !busy || (lesson.on && c == .camera), lesson.on || c != .flip else {
       return
     }
@@ -275,11 +281,13 @@ enum Panel {
   private func commit(_ c: Control) {
     lesson.apply(c)
     switch c {
+    case .hang:
+      finish(showResult: true)
+      return
     case .mic: lastAction = lesson.muted ? "关闭麦克风" : "打开麦克风"
     case .camera: lastAction = lesson.on ? "打开摄像头" : "关闭摄像头"
     case .flip: lastAction = "切换镜头"
     }
-    if lesson.topic == .dial { return }
     if lesson.completed {
       finish(showResult: true)
       return
@@ -304,7 +312,7 @@ enum Panel {
     guide()
   }
 
-  private func guide(justConnected: Bool = false) {
+  private func guide() {
     invalidate()
     if active { highlight = lesson.target }
     // Only a new practice requests an opening, even if we return to the first screen.
@@ -314,8 +322,6 @@ enum Panel {
       return
     }
     guard selectedTopic != .free else { return }
-    // Celebrate the connection once, even if the user stays to try other controls.
-    if selectedTopic == .dial && route != .weChat && !justConnected { return }
     request(.guide)
   }
 

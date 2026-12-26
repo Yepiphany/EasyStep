@@ -16,7 +16,7 @@ enum Topic: String, Codable, CaseIterable {
     }
   }
 }
-enum Control: String { case flip, camera, mic }
+enum Control: String { case flip, camera, mic, hang }
 struct Lesson {
   let id = UUID()
   let topic: Topic
@@ -34,16 +34,16 @@ struct Lesson {
     self.topic = topic
     self.live = topic.startsInCall && live
     on = topic != .recover
-    // The dial lesson only starts once the simulated call has connected.
-    completed = topic == .dial
   }
   mutating func setSource(live: Bool) {
     self.live = topic.startsInCall && live
   }
   // Apply only after a new preview frame, or after the equivalent sample transition.
   mutating func apply(_ action: Control) {
-    guard !completed || topic == .dial else { return }
+    guard !completed else { return }
     switch action {
+    case .hang:
+      if topic == .dial { completed = true }
     case .mic:
       muted.toggle()
     case .camera:
@@ -57,7 +57,9 @@ struct Lesson {
   }
   // This is also the visual highlight. Only a tap on the control can change the lesson.
   var target: Control? {
-    guard topic.startsInCall, !completed else { return nil }
+    guard !completed else { return nil }
+    if topic == .dial { return .hang }
+    guard topic.startsInCall else { return nil }
     if keepOff { return on ? .camera : nil }
     return on ? .flip : .camera
   }

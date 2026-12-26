@@ -30,27 +30,6 @@ struct CallPage: View {
           if app.motion && app.mayMeasure && app.panel == nil {
             MovementBadge(preview: app.preview).position(x: w / 2, y: h * 0.66)
           }
-          if app.lesson.topic == .dial && !app.voice.phase.showsControls {
-            Button {
-              app.finish(showResult: true)
-            } label: {
-              HStack(spacing: 8) {
-                Image(systemName: "checkmark.circle.fill")
-                Text("已接通")
-                Color.white.opacity(0.5).frame(width: 1, height: 20)
-                Text("完成练习")
-                Image(systemName: "chevron.right").font(.subheadline.bold())
-              }
-              .font(.headline).foregroundStyle(.white)
-              .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-              .lineLimit(1).minimumScaleFactor(0.8)
-              .padding(.horizontal, 16).frame(minHeight: 54)
-              .background(Color.pine, in: Capsule())
-            }
-            .accessibilityLabel("已接通，完成练习")
-            .accessibilityIdentifier("finishDial")
-            .position(x: w / 2, y: h * 0.66)
-          }
           let a = app.lesson
           let d = key
           Group {
@@ -71,8 +50,8 @@ struct CallPage: View {
             .position(x: w * 0.796, y: firstRow + rowHeight / 2)
             keyButton("effect", "person.crop.rectangle", diameter: d) { app.auxiliary("effect") }
               .position(x: w * 0.204, y: firstRow + rowHeight * 1.5)
-            keyButton("hang", "phone.down.fill", diameter: d) {
-              app.finish(showResult: true)
+            keyButton("hang", "phone.down.fill", diameter: d, mark: .hang) {
+              app.operate(.hang)
             }
             .position(x: w / 2, y: firstRow + rowHeight * 1.5)
             keyButton("flip", "arrow.triangle.2.circlepath", diameter: d, mark: .flip) {
