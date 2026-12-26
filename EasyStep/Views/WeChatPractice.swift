@@ -8,9 +8,12 @@ struct WeChatPractice: View {
   var callDuration: String? = nil
 
   private var payment: Bool { app.route == .payment }
+  private var packet: Bool { app.route == .packet }
+  private var sentPacket: Bool { packet && app.packet.delivered }
   private var showingMenu: Bool { payment && app.payment.step == .menu }
   private var step: DialStep {
     if payment { return .inbox }
+    if packet { return app.packet.chatStep ?? .tools }
     return callDuration == nil ? app.dialStep : .chat
   }
   private var expanded: Bool { step == .tools }
@@ -22,6 +25,7 @@ struct WeChatPractice: View {
   private let green = Color(rgb: 0x07C160)
   private var latest: String {
     if payment { return "周末一起散步吧" }
+    if packet { return "今天真开心，谢谢您一直惦记我！" }
     return app.selectedTopic == .dial ? "有空吗？咱们打个视频吧" : "这会儿有空，咱们视频聊聊吧"
   }
 
@@ -45,21 +49,21 @@ struct WeChatPractice: View {
       .animation(reduced ? nil : .easeInOut(duration: 0.28), value: confirming)
       if payment {
         if showingMenu { paymentMenu.transition(.scale(scale: 0.86, anchor: .topTrailing).combined(with: .opacity)) }
-      } else {
+      } else if !packet {
         callMenu
       }
     }
     .animation(reduced ? nil : .easeOut(duration: 0.15), value: showingMenu)
     .font(.system(size: app.large ? 21 : 17))
     .foregroundStyle(Color(rgb: 0x191919))
-    .allowsHitTesting(callDuration == nil)
-    .accessibilityAction(.escape) { if callDuration == nil { back() } }
+    .allowsHitTesting(callDuration == nil && !sentPacket)
+    .accessibilityAction(.escape) { if callDuration == nil && !sentPacket { back() } }
   }
 
   private var chat: some View {
     VStack(spacing: 0) {
       conversation.anchorPreference(key: TutorArea.self, value: .bounds) {
-        confirming || callDuration != nil ? nil : $0
+        confirming || callDuration != nil || sentPacket ? nil : $0
       }
       VStack(spacing: 0) {
         composer.geometryGroup()
@@ -97,6 +101,7 @@ struct WeChatPractice: View {
 
   private func back() {
     if payment { app.payStep(.back); return }
+    if packet && step == .inbox { app.packetStep(.back); return }
     switch step {
     case .inbox: app.navigate(.videoLessons)
     case .confirm: app.goTo(.chat)
@@ -114,7 +119,7 @@ struct WeChatPractice: View {
           Image(systemName: "chevron.left").font(.system(size: 19, weight: .regular))
             .frame(width: 48, height: navigationHeight).contentShape(Rectangle())
         }
-        .accessibilityLabel(step == .inbox ? "返回练习列表" : "返回微信列表")
+        .accessibilityLabel(step == .inbox ? (packet ? "返回首页" : "返回练习列表") : "返回微信列表")
         .accessibilityIdentifier("chatBack")
         Spacer()
         Button {
@@ -269,8 +274,16 @@ struct WeChatPractice: View {
         message("你看，阳台上的花开了", own: true)
         message("是上回咱们一起挑的那盆吗？")
         message("对呀，开了好几朵", own: true)
-        stamp(0)
+        stamp(packet ? 2 : 0)
         message(latest)
+        if sentPacket {
+          stamp(0)
+          HStack(alignment: .top, spacing: 12) {
+            Spacer(minLength: 33)
+            SentPacketCard(packet: app.packet)
+            avatar(own: true)
+          }
+        }
         if let callDuration, showCallRecord {
           message("通话时长 " + callDuration, own: true, isCall: true)
             .transition(.move(edge: .bottom))
@@ -353,7 +366,7 @@ struct WeChatPractice: View {
       } label: {
         chatIcon("More")
           .overlay {
-            if callDuration == nil {
+            if callDuration == nil && !sentPacket {
               DialHighlight(radius: 22).frame(width: 41, height: 41).opacity(step == .chat ? 1 : 0)
             }
           }
@@ -396,16 +409,18 @@ struct WeChatPractice: View {
   }
 
   private func tool(_ icon: String, _ label: String) -> some View {
-    let video = icon == "Video"
+    let target = !sentPacket && icon == (packet ? "Packet" : "Video")
     return Button {
-      if video { app.goTo(.confirm) } else { app.redirect(from: label) }
+      if !target { app.redirect(from: label) }
+      else if packet { app.packetStep(.open) }
+      else { app.goTo(.confirm) }
     } label: {
       VStack(spacing: 8) {
         Image("Chat" + icon).resizable().scaledToFit().frame(width: 32, height: 32)
           .foregroundStyle(Color(rgb: 0x4C4C4C))
           .frame(width: 64, height: 64).background(.white, in: .rect(cornerRadius: 16))
           .overlay {
-            if video { DialHighlight(radius: 18).padding(-3) }
+            if target { DialHighlight(radius: 18).padding(-3) }
           }
         Text(label).font(.system(size: app.large ? 16 : 12))
           .foregroundStyle(Color(rgb: 0x606060)).lineLimit(1).minimumScaleFactor(0.8)
@@ -413,7 +428,7 @@ struct WeChatPractice: View {
       .frame(maxWidth: .infinity).frame(height: 106).contentShape(Rectangle())
     }
     .accessibilityLabel(label)
-    .accessibilityIdentifier(video ? "chatVideo" : "chat" + icon)
+    .accessibilityIdentifier("chat" + icon)
   }
 
   private func callOptions(bottomInset: CGFloat) -> some View {

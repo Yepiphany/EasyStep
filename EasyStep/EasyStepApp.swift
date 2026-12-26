@@ -30,6 +30,7 @@ struct Root: View {
         case .videoLessons: VideoLessons()
         case .paymentLessons: PaymentLessons()
         case .payment: PaymentPractice()
+        case .packet: PacketPractice()
         case .weChat: WeChatPractice()
         case .result: ResultPage()
         case .call: EmptyView()

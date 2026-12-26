@@ -66,6 +66,8 @@ private struct CardPalette {
   static let green = Self(text: .ink, accent: .pine, background: Color(rgb: 0xDCF1E6))
   static let orange = Self(
     text: Color(rgb: 0x643718), accent: Color(rgb: 0x90451B), background: Color(rgb: 0xFFEDD2))
+  static let coral = Self(
+    text: Color(rgb: 0x782D22), accent: Color(rgb: 0xB23F31), background: Color(rgb: 0xFFE4DA))
   static let purple = Self(
     text: Color(rgb: 0x453266), accent: Color(rgb: 0x69499A), background: Color(rgb: 0xEFE8FC))
 }
@@ -149,13 +151,16 @@ private struct PracticeList<Content: View>: View {
 struct Home: View {
   @Environment(Practice.self) private var app
   var body: some View {
-    PracticeList(title: "今天想学什么？", root: true, count: 2) { height in
+    PracticeList(title: "今天想学什么？", root: true, count: 3) { height in
       PracticeCard(title: "学会视频通话", artwork: "StartCall", palette: .blue, height: height) {
         app.navigate(.videoLessons)
       }.accessibilityIdentifier("videoLessons")
       PracticeCard(title: "学会付款", artwork: "ScanPay", palette: .green, height: height) {
         app.navigate(.paymentLessons)
       }.accessibilityIdentifier("paymentLessons")
+      PracticeCard(title: PacketLesson.title, artwork: "SendPacket", palette: .coral, height: height) {
+        app.startPacket()
+      }.accessibilityIdentifier("sendPacket")
     }
   }
 }
@@ -205,9 +210,15 @@ struct PaymentLessons: View {
 
 struct ResultPage: View {
   @Environment(Practice.self) private var app
+  private var title: String {
+    switch app.route {
+    case .packet: PacketLesson.title
+    case .payment: app.payment.kind.rawValue
+    default: app.lesson.topic.name
+    }
+  }
   var body: some View {
-    let payment = app.route == .payment
-    let completed = payment || app.lesson.completed
+    let completed = app.route == .payment || app.route == .packet || app.lesson.completed
     Page {
       HStack {
         Button {
@@ -216,7 +227,7 @@ struct ResultPage: View {
           Label("首页", systemImage: "house").frame(minHeight: 48)
         }
         Spacer()
-        Text(payment ? app.payment.kind.rawValue : app.lesson.topic.name).foregroundStyle(Color.ink)
+        Text(title).foregroundStyle(Color.ink)
       }.font(.headline).foregroundStyle(Color.pine)
       Spacer()
       VStack(spacing: 12) {
@@ -236,7 +247,11 @@ struct ResultPage: View {
         Color.mist, in: .rect(cornerRadius: 26))
       Spacer()
       Action("再来一次", completed ? .outlined : .solid) {
-        if payment { app.startPayment(app.payment.kind) } else { app.choose(app.lesson.topic) }
+        switch app.route {
+        case .packet: app.startPacket()
+        case .payment: app.startPayment(app.payment.kind)
+        default: app.choose(app.lesson.topic)
+        }
       }
       Action("返回首页", .soft) { app.navigate(.home) }
     }

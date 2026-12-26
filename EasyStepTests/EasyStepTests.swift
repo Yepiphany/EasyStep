@@ -31,7 +31,7 @@ import XCTest
       "testCameraDenied": "denied", "testCameraRollback": "cameraLost",
       "testListeningPause": "voiceSample", "testListeningSurvives": "voiceManual",
       "testManualFinish": "voiceManual", "testVoiceTimeout": "voiceSample",
-      "testRecordingLimit": "voiceManual", "testPaymentCode": "voiceManual",
+      "testRecordingLimit": "voiceManual", "testPaymentCode": "voiceManual", "testPacket": "voiceManual",
       "testWeChatTutorContinuity": "voiceSilence", "testOnlineVoice": "voiceSample",
       "testSpeechSilence": "voiceSilence", "testGuided": "voiceSilence",
       "testFreePractice": "voiceSilence", "testNoHelpMenu": "voiceSilence",
@@ -40,7 +40,7 @@ import XCTest
     app.launchEnvironment["EASYSTEP_FIXTURE"] =
       fixtures.first(where: { name.contains($0.key) })?.value ?? "voiceUnavailable"
     app.launch()
-    if !name.contains("testPayment") { tap("videoLessons") }
+    if !name.contains("testPayment") && !name.contains("testPacket") { tap("videoLessons") }
   }
   func control(_ s: String) -> XCUIElement {
     let button = app.buttons[s].firstMatch
@@ -107,6 +107,141 @@ import XCTest
     XCTAssertLessThan(audio.frame.maxY, cancel.frame.minY)
     XCTAssertEqual(video.frame.height, audio.frame.height, accuracy: 1)
     XCTAssertLessThan(control("tutor").frame.maxY, video.frame.minY)
+  }
+
+  private func startPacket() {
+    tap("sendPacket")
+    XCTAssertEqual(control("tutor").label, openingLabel)
+    XCTAssertTrue(app.staticTexts["微信"].exists)
+    XCTAssertTrue(control("daughter").isHittable)
+    XCTAssertFalse(app.buttons["chatPlus"].exists)
+  }
+
+  private func openPacketForm() {
+    tap("daughter")
+    expandChatTools()
+    tap("chatPacket")
+    XCTAssertTrue(control("packetAmount").wait(for: \.isHittable, toEqual: true, timeout: 3))
+  }
+
+  private func expectPacket(_ message: String) async throws {
+    let card = app.descendants(matching: .any)["sentPacket"].firstMatch
+    XCTAssertTrue(card.waitForExistence(timeout: 4))
+    XCTAssertEqual(card.label, "我，红包，" + message)
+    XCTAssertTrue(app.scrollViews["chatHistory"].exists)
+    XCTAssertFalse(app.staticTexts["outcome"].exists)
+    XCTAssertFalse(app.buttons["tutor"].exists)
+    picture(message == "你好" ? "红包发送后" : "大字红包发送后")
+    XCTAssertTrue(app.buttons["chatPacket"].waitForNonExistence(timeout: 3))
+    try await wait(0.4)
+    XCTAssertTrue(card.exists)
+    XCTAssertLessThanOrEqual(card.frame.maxY, control("chatPlus").frame.minY)
+    picture(message == "你好" ? "聊天红包" : "大字聊天红包")
+    assertCompleted()
+    XCTAssertFalse(card.exists)
+  }
+
+  func testPacketFromInbox() async throws {
+    let entry = control("sendPacket")
+    XCTAssertEqual(entry.label, "学会发红包")
+    XCTAssertGreaterThan(entry.frame.minY, control("paymentLessons").frame.maxY)
+    picture("三项学习")
+    startPacket()
+    picture("红包微信首页")
+    tap("微信加号")
+    XCTAssertTrue(control("daughter").isHittable)
+    tap("daughter")
+    XCTAssertTrue(control("chatPlus").isHittable)
+    picture("红包聊天")
+    tap("chatBack")
+    XCTAssertTrue(control("daughter").isHittable)
+    tap("daughter")
+    expandChatTools()
+    tap("chatPlus")
+    XCTAssertFalse(app.buttons["chatPacket"].exists)
+    expandChatTools()
+    picture("红包菜单")
+    tap("chatVideo")
+    XCTAssertFalse(app.buttons["confirmVideo"].exists)
+    tap("chatPacket")
+    try await wait()
+    XCTAssertFalse(control("packMoney").isEnabled)
+    picture("红包表单")
+    tap("packetAmount")
+    try await wait()
+    XCTAssertEqual(control("pay").label, "确定")
+    for key in ["0", ".", "0", "0"] { tap("key-" + key) }
+    XCTAssertFalse(control("packMoney").isEnabled)
+    tap("key-delete")
+    tap("key-1")
+    XCTAssertEqual(app.staticTexts["packetTotal"].label, "0.01")
+    picture("红包金额")
+    tap("pay")
+    try await wait()
+    let field = app.textFields["packetGreeting"]
+    field.tap()
+    try await wait()
+    field.typeText("你好")
+    picture("编辑祝福语")
+    field.typeText("\n")
+    try await wait()
+    tap("packMoney")
+    try await wait()
+    XCTAssertTrue(app.staticTexts["微信红包"].exists)
+    XCTAssertTrue(app.staticTexts["¥ 0.01"].exists)
+    picture("红包确认")
+    tap("closePayment")
+    try await wait()
+    XCTAssertEqual(field.value as? String, "你好")
+    XCTAssertEqual(app.staticTexts["packetTotal"].label, "0.01")
+    tap("packMoney")
+    try await wait()
+    tap("confirmPay")
+    try await wait(0.8)
+    picture("模拟支付反馈")
+    try await expectPacket("你好")
+    tap("再来一次")
+    XCTAssertTrue(control("daughter").isHittable)
+    XCTAssertFalse(app.buttons["chatPlus"].exists)
+    openPacketForm()
+    XCTAssertFalse(control("packMoney").isEnabled)
+    XCTAssertEqual(app.staticTexts["packetTotal"].label, "0.00")
+    tap("packetBack")
+    XCTAssertTrue(control("chatPacket").isHittable)
+    tap("chatBack")
+    tap("chatBack")
+    XCTAssertTrue(control("sendPacket").isHittable)
+  }
+
+  func testPacketDefaultAndLargeText() async throws {
+    tap("设置")
+    app.switches["放大文字"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+    tap("关闭")
+    picture("大字三项学习")
+    startPacket()
+    openPacketForm()
+    try await wait()
+    tap("tutor")
+    XCTAssertTrue(control("说完了").isHittable)
+    tap("取消")
+    tap("packetAmount")
+    try await wait()
+    tap("key-5")
+    picture("大字红包金额")
+    tap("pay")
+    try await wait()
+    tap("packetCover")
+    tap("花开")
+    try await wait()
+    XCTAssertEqual(control("packetCover").value as? String, "花开")
+    picture("大字红包表单")
+    tap("packMoney")
+    try await wait()
+    picture("大字红包确认")
+    tap("confirmPay")
+    try await expectPacket("恭喜发财，大吉大利")
+    tap("返回首页")
+    XCTAssertTrue(control("sendPacket").isHittable)
   }
 
   func testPaymentScan() async throws {
