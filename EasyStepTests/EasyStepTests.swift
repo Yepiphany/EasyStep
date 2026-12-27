@@ -173,9 +173,9 @@ import XCTest
     XCTAssertEqual(control("pay").label, "确定")
     for key in ["0", ".", "0", "0"] { tap("key-" + key) }
     XCTAssertFalse(control("packMoney").isEnabled)
-    tap("key-delete")
-    tap("key-1")
-    XCTAssertEqual(app.staticTexts["packetTotal"].label, "0.01")
+    for _ in 0..<4 { tap("key-delete") }
+    for key in ["1", "0", "0"] { tap("key-" + key) }
+    XCTAssertEqual(app.staticTexts["packetTotal"].label, "100.00")
     picture("红包金额")
     tap("pay")
     try await wait()
@@ -189,12 +189,12 @@ import XCTest
     tap("packMoney")
     try await wait()
     XCTAssertTrue(app.staticTexts["微信红包"].exists)
-    XCTAssertTrue(app.staticTexts["¥ 0.01"].exists)
+    XCTAssertTrue(app.staticTexts["¥ 100.00"].exists)
     picture("红包确认")
     tap("closePayment")
     try await wait()
     XCTAssertEqual(field.value as? String, "你好")
-    XCTAssertEqual(app.staticTexts["packetTotal"].label, "0.01")
+    XCTAssertEqual(app.staticTexts["packetTotal"].label, "100.00")
     tap("packMoney")
     try await wait()
     tap("confirmPay")

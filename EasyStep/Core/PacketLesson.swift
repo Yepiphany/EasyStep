@@ -47,6 +47,8 @@ struct PacketLesson {
     return value > Decimal(Self.maximumYuan)
   }
   var canPack: Bool { input.isPositive && !exceedsLimit }
+  // 1 and 10 are valid amounts and also the first digits of the 100 yuan example.
+  var shouldGuideToConfirm: Bool { canPack && input.amount != "1" && input.amount != "10" }
 
   mutating func enter(_ key: String) {
     if step == .amount { input.enter(key) }
@@ -109,7 +111,9 @@ extension TutorContext {
       target = packet.canPack ? "可改祝福语，核对好后点塞钱进红包" : "点上方金额一栏"
     case .amount:
       screen = "红包金额数字键盘"
-      target = packet.canPack ? "点数字键盘右侧的确定" : "用数字键盘填写示例金额，如0.01元"
+      target = packet.shouldGuideToConfirm
+        ? "点数字键盘右侧的确定"
+        : "用数字键盘练习输入100元，先点一，再点两次零，填好后点确定"
     case .greeting:
       screen = "正在编辑红包祝福语"
       target = "写好祝福语后点键盘完成，也可以使用默认祝福语"

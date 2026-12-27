@@ -66,8 +66,8 @@ private struct PacketForm: View {
           fields(height: available - (packet.exceedsLimit ? 35 : 0))
           if numeric {
             AmountKeyboard(
-              title: "确定", color: red, enabled: packet.input.isPositive, highlighted: ready,
-              onKey: app.packetKey, submit: dismissInput
+              title: "确定", color: red, enabled: packet.input.isPositive,
+              highlighted: packet.shouldGuideToConfirm, onKey: app.packetKey, submit: dismissInput
             ).transition(.move(edge: .bottom))
           }
         }

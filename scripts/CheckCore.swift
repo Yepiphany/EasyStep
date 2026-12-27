@@ -143,6 +143,15 @@ import Foundation
     precondition(packet.apply(.selectDaughter) && packet.apply(.expand) && packet.apply(.open))
     precondition(!packet.apply(.pack) && !packet.apply(.delivered))
     precondition(packet.apply(.editAmount))
+    var packetExample = packet
+    precondition(TutorContext(packet: packetExample).target?.contains("100元") == true)
+    for key in ["1", "0"] {
+      packetExample.enter(key)
+      precondition(packetExample.canPack && !packetExample.shouldGuideToConfirm)
+    }
+    packetExample.enter("0")
+    precondition(packetExample.input.formatted == "100.00" && packetExample.shouldGuideToConfirm)
+    precondition(packetExample.apply(.endInput) && packetExample.apply(.pack))
     for (text, overLimit) in [("199.99", false), ("200", false), ("200.00", false),
                                ("200.01", true), ("500", true), ("99999.99", true)] {
       var sample = packet

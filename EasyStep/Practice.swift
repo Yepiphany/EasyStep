@@ -141,9 +141,10 @@ enum Panel {
 
   func packetKey(_ key: String) {
     guard route == .packet, packet.step == .amount else { return }
-    let before = packet.canPack
+    let wasReady = packet.shouldGuideToConfirm
+    let wasOverLimit = packet.exceedsLimit
     packet.enter(key)
-    if before != packet.canPack {
+    if wasReady != packet.shouldGuideToConfirm || wasOverLimit != packet.exceedsLimit {
       if packet.exceedsLimit { invalidate() } else { guide() }
     }
   }
