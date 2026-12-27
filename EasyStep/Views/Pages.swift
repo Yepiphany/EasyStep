@@ -123,7 +123,7 @@ private struct PracticeList<Content: View>: View {
               .rect(cornerRadius: 11)
             )
             .accessibilityHidden(true)
-            Text("EasyStep").font(.system(size: 22, weight: .bold)).tracking(-0.7)
+            Text(TutorOrb.name).font(.system(size: 22, weight: .bold)).tracking(-0.7)
           } else {
             Button {
               app.navigate(.home)
