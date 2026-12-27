@@ -82,6 +82,7 @@ struct Root: View {
           Color.ink, in: .rect(cornerRadius: 16)
         )
         .padding().frame(maxHeight: .infinity, alignment: .top).allowsHitTesting(false)
+        .accessibilityIdentifier("topNotice")
       }
     }
     .font(.system(.body, design: .default))

@@ -529,10 +529,8 @@ enum Panel {
           return
         }
         if input.automatic {
+          // Keep the next control highlighted and let practice continue without a banner.
           self.lastReply = ""
-          if self.notice.isEmpty && !self.onResults {
-            self.notify("\(TutorOrb.name)暂时无法提供引导，您仍可继续练习。")
-          }
           return
         }
         switch error {
