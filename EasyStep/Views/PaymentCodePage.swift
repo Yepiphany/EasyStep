@@ -54,25 +54,16 @@ struct PaymentCodePage: View {
             if !concealed { scroll.scrollTo("codeTop", anchor: .top) }
           }
         }
-        if !hidden {
-          Button {
-            app.payStep(.present)
-          } label: {
-            HStack(spacing: 9) {
-              if processing {
-                ProgressView().tint(.pine)
-              } else {
-                Image(systemName: "barcode.viewfinder")
-              }
-              Text(processing ? "模拟支付中" : "模拟商家扫码").fontWeight(.semibold)
-            }
-            .frame(maxWidth: .infinity, minHeight: 51)
-            .foregroundStyle(Color.pine)
-            .background(Color.white, in: .rect(cornerRadius: 10))
-            .overlay { DialHighlight(radius: 12).padding(-2) }
+        if processing {
+          HStack(spacing: 9) {
+            ProgressView().tint(.pine)
+            Text("正在完成扫码").fontWeight(.semibold)
           }
-          .accessibilityIdentifier("merchantScan")
+          .frame(maxWidth: .infinity, minHeight: 51)
+          .foregroundStyle(Color.pine)
+          .background(Color.white, in: .rect(cornerRadius: 10))
           .padding(.horizontal, 20).padding(.vertical, 10)
+          .accessibilityIdentifier("codeProcessing")
         }
       }
       .allowsHitTesting(!processing)

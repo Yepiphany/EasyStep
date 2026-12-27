@@ -69,7 +69,7 @@ extension TutorContext {
       target = "阅读安全提醒，点中间绿色我知道了"
     case .code:
       screen = "收付款，已显示模拟条形码和付款码，优先使用零钱"
-      target = "当面向商家出示付款码，本练习点底部模拟商家扫码"
+      target = "等待机器扫码完成就可以啦"
     case .scanning:
       screen = "自动识别模拟收款码"
     case .amount:

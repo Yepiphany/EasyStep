@@ -27,6 +27,7 @@ struct PaymentPractice: View {
       guard scene == .active else { return }
       switch step {
       case .scanning: await advance(.detected, after: 2.2)
+      case .code: await advance(.present, after: 3.0)
       case .processing: await advance(.processed, after: 1.1)
       case .returned: await advance(.settle, after: 1.5)
       default: break
@@ -91,7 +92,8 @@ struct PaymentPractice: View {
       } else {
         Image(systemName: "storefront.fill").font(.system(size: 46))
           .foregroundStyle(Color.wePay).accessibilityHidden(true)
-        Text("商家已扫码").padding(.top, 15)
+        Text("生活超市").font(.system(size: 27, weight: .medium))
+          .accessibilityIdentifier("paymentStore")
       }
       Spacer()
       Button {
