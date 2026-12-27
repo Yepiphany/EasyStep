@@ -45,8 +45,7 @@
       "id": "S04",
       "task": "T2",
       "events": [
-        "flip",
-        "fail"
+        "flip"
       ],
       "expected": {
         "state": "off_front",
@@ -57,29 +56,8 @@
       "id": "S05",
       "task": "T2",
       "events": [
-        "read",
-        "menu",
-        "cancel",
         "open",
         "flip",
-        "flip"
-      ],
-      "expected": {
-        "state": "done",
-        "settlements": 1
-      }
-    },
-    {
-      "id": "S06",
-      "task": "T2",
-      "events": [
-        "L1",
-        "open",
-        "L2",
-        "flip",
-        "L3",
-        "pause",
-        "resume",
         "flip"
       ],
       "expected": {
@@ -133,9 +111,7 @@
       "id": "S10",
       "task": "T2",
       "events": [
-        "open",
-        "fail",
-        "busy"
+        "open"
       ],
       "expected": {
         "state": "front",
@@ -158,31 +134,12 @@
       }
     },
     {
-      "id": "S12",
-      "task": "T2",
-      "events": [
-        "L3",
-        "L1",
-        "open",
-        "pause",
-        "resume",
-        "flip",
-        "flip"
-      ],
-      "expected": {
-        "state": "done",
-        "settlements": 1
-      }
-    },
-    {
       "id": "S13",
       "task": "T2",
       "events": [
         "open",
         "flip",
-        "close",
-        "pause",
-        "resume"
+        "close"
       ],
       "expected": {
         "state": "off_rear",
@@ -193,27 +150,8 @@
       "id": "S14",
       "task": "T2",
       "events": [
-        "ask",
         "open",
         "close",
-        "late",
-        "open",
-        "flip",
-        "flip"
-      ],
-      "expected": {
-        "state": "done",
-        "settlements": 1
-      }
-    },
-    {
-      "id": "S15",
-      "task": "T2",
-      "events": [
-        "ask",
-        "timeout",
-        "menu",
-        "L2",
         "open",
         "flip",
         "flip"
@@ -227,56 +165,8 @@
       "id": "S16",
       "task": "T2",
       "events": [
-        "ask",
         "mute",
         "unmute",
-        "late",
-        "open",
-        "flip",
-        "flip"
-      ],
-      "expected": {
-        "state": "done",
-        "settlements": 1
-      }
-    },
-    {
-      "id": "S18",
-      "task": "T2",
-      "events": [
-        "ask",
-        "cancel",
-        "late",
-        "open",
-        "flip",
-        "flip"
-      ],
-      "expected": {
-        "state": "done",
-        "settlements": 1
-      }
-    },
-    {
-      "id": "S22",
-      "task": "T2",
-      "events": [
-        "open",
-        "flip",
-        "flip",
-        "self_report"
-      ],
-      "expected": {
-        "state": "done",
-        "settlements": 1
-      }
-    },
-    {
-      "id": "S24",
-      "task": "T2",
-      "events": [
-        "L1",
-        "pause",
-        "resume",
         "open",
         "flip",
         "flip"

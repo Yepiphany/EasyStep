@@ -30,7 +30,11 @@ import Foundation
     precondition(meter.sample(x: 0, y: 0, z: 0, time: t + 1) == "测量中")
     print("Passed 4 synthetic motion checks.")
     precondition(!cases.traces.isEmpty, "Missing lesson traces")
+    var seenTraces = Set<[String]>()
     for path in cases.traces {
+      let key = [path.task.rawValue] + path.events
+      let isNew = seenTraces.insert(key).inserted
+      precondition(isNew, "Duplicate lesson trace: \(path.id)")
       var lesson = Lesson(path.task, live: true)
       var completions = 0
       for event in path.events {
@@ -40,7 +44,7 @@ import Foundation
         case "mute", "unmute": lesson.apply(.mic)
         case "open", "close": lesson.apply(.camera)
         case "keep_off": lesson.notePreference("保持关闭")
-        default: continue
+        default: preconditionFailure("Unknown event '\(event)' in \(path.id)")
         }
         if !wasCompleted && lesson.completed { completions += 1 }
       }
