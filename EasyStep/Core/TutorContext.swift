@@ -29,15 +29,17 @@ enum VoiceIssue: String {
   case timeout = "等待回答超时"
   case offline = "网络中断"
   case unavailable = "暂时无法回答"
+  case guidanceUnavailable = "语音引导连接异常"
 
   var status: String {
     switch self {
     case .unheard: "没听清，请点我的头像再说一次。"
     case .microphone: "麦克风不可用，请检查手机的麦克风权限。"
     case .invalidQuestion: "请点我的头像，简短提问，别说个人信息。"
-    case .timeout: "我没能及时回答，请点我的头像再试一次。"
+    case .timeout: "连接超时，请点我的头像再试一次。"
     case .offline: "网络连接中断，请联网后点我的头像重试。"
-    case .unavailable: "暂时无法回答，请稍后点我的头像再试。"
+    case .unavailable: "连接异常，请稍后点我的头像重试。"
+    case .guidanceUnavailable: "连接异常，我暂时无法提供语音引导。您可以继续练习。"
     }
   }
 }

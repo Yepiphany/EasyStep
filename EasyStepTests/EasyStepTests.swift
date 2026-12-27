@@ -729,6 +729,13 @@ import XCTest
     XCTAssertFalse(app.buttons["发送"].exists)
     XCTAssertFalse(app.keyboards.firstMatch.exists)
   }
+  private func assertConnectionFeedback() {
+    assertFeedback("连接异常", timeout: 8)
+    let captions = app.staticTexts.matching(identifier: "speechCaption")
+    XCTAssertEqual(captions.count, 1)
+    XCTAssertTrue(captions.firstMatch.label.contains("继续练习"))
+    XCTAssertFalse(app.staticTexts["topNotice"].exists)
+  }
   func testVoiceTimeoutAllowsImmediateRetry() {
     tap("T3")
     sendVoiceQuestion()
@@ -869,7 +876,7 @@ import XCTest
       XCTAssertEqual(control(key).value as? String == "当前提示的按钮", key == target, key)
     }
   }
-  func testRequestsGuidanceWithoutLocalFallback() {
+  func testConnectionFeedbackOncePerOutage() {
     // Simulate the old saved preference via the launch argument defaults domain.
     app.terminate()
     app.launchArguments += ["-read", "NO"]
@@ -885,6 +892,11 @@ import XCTest
     tap("T1")
     XCTAssertFalse(app.switches["lessonReading"].exists)
     assertGuide(target: "flip", opening: true)
+    assertConnectionFeedback()
+    XCTAssertEqual(control("flip").value as? String, "当前提示的按钮")
+    picture("小栗提示连接异常")
+    tap("flip")
+    assertGuide(target: "flip")
     XCTAssertTrue(control("tutor").wait(for: \.label, toEqual: "语音助手小栗，轻点语音提问，拖动换位置", timeout: 7))
     XCTAssertFalse(app.staticTexts["topNotice"].exists)
     XCTAssertFalse(app.staticTexts["speechCaption"].firstMatch.exists)
@@ -892,6 +904,7 @@ import XCTest
     tap("pause")
     tap("重新开始")
     assertGuide(target: "flip", opening: true)
+    assertConnectionFeedback()
   }
   func testAutomaticRecoveryGuide() {
     tap("T2")
@@ -946,7 +959,7 @@ import XCTest
   func testTimeoutAndStaleAnswer() async throws {
     startRecovery()
     sendVoiceQuestion()
-    assertFeedback("头像", timeout: 9)
+    assertFeedback("连接超时", timeout: 9)
     XCTAssertFalse(control("flip").isEnabled)
     picture("小栗在通话中提示重试")
     sendVoiceQuestion()
@@ -1022,8 +1035,9 @@ import XCTest
     app.activate()
     XCTAssertTrue(app.staticTexts["已暂停"].waitForExistence(timeout: 5))
     tap("继续通话")
-    try await wait(5.2)
+    assertGuide(target: "video")
     XCTAssertFalse(app.staticTexts["speechCaption"].exists)
+    assertConnectionFeedback()
     try await finishRecovery()
     assertCompleted()
   }

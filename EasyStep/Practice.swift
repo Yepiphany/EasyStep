@@ -15,6 +15,7 @@ enum Panel {
   private(set) var payment = PaymentLesson(kind: .scan)
   private(set) var selectedTopic = Topic.flip
   private var needsIntroduction = false
+  private var reportedConnectionIssue = false
   private(set) var dialStep = DialStep.inbox
   private(set) var chatOpened = Date()
   var large: Bool { didSet { defaults.set(large, forKey: "large") } }
@@ -423,6 +424,7 @@ enum Panel {
     // Only a new practice requests an opening, even if we return to the first screen.
     if needsIntroduction {
       needsIntroduction = false
+      reportedConnectionIssue = false
       request(.introduction)
       return
     }
@@ -455,6 +457,10 @@ enum Panel {
   }
 
   private func showLocalFeedback(_ issue: VoiceIssue) {
+    switch issue {
+    case .guidanceUnavailable, .offline, .timeout, .unavailable: reportedConnectionIssue = true
+    case .unheard, .microphone, .invalidQuestion: break
+    }
     lastReply = issue.status
     voice.display(issue.status, phase: .feedback)
     UIAccessibility.post(notification: .announcement, argument: issue.status)
@@ -517,6 +523,7 @@ enum Panel {
         }
         guard let self, self.ticket == current, !Task.isCancelled else { return }
         self.work = nil
+        self.reportedConnectionIssue = false
         self.voice.finishReply()
       } catch {
         guard let self, self.ticket == current, !Task.isCancelled,
@@ -529,8 +536,11 @@ enum Panel {
           return
         }
         if input.automatic {
-          // Keep the next control highlighted and let practice continue without a banner.
+          // Report an outage once per practice, while still trying guidance on later steps.
           self.lastReply = ""
+          if self.tutorActive && !self.reportedConnectionIssue {
+            self.showLocalFeedback(.guidanceUnavailable)
+          }
           return
         }
         switch error {
