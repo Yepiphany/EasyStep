@@ -21,6 +21,8 @@ struct PaymentLesson {
   private var input = PracticeAmount()
   var amount: String { input.amount }
   var canPay: Bool { input.isPositive }
+  // Keep the keypad guidance active after the first digit of the 10 yuan example.
+  var shouldGuideToPay: Bool { canPay && amount != "1" }
   var formattedAmount: String { input.formatted }
 
   mutating func enter(_ key: String) {
@@ -72,7 +74,9 @@ extension TutorContext {
       screen = "自动识别模拟收款码"
     case .amount:
       screen = "模拟付款给个人，收款人" + PaymentLesson.recipient
-      target = payment.canPay ? "核对收款人和金额，点键盘右侧绿色付款" : "用下方数字键盘输入金额，例如0.01元"
+      target = payment.canPay
+        ? "填好后核对收款人和金额，点键盘右侧绿色付款"
+        : "用下方数字键盘输入10元，先点一，再点零"
       controls = ["数字键盘", "小数点", "右上角退格", "付款"]
     case .confirm:
       screen = "模拟付款确认，收款人" + PaymentLesson.recipient

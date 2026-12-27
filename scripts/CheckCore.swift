@@ -97,6 +97,13 @@ import Foundation
     precondition(payment.apply(.plus) && payment.apply(.scan))
     precondition(payment.apply(.back) && !payment.apply(.detected))
     precondition(payment.apply(.plus) && payment.apply(.scan) && payment.apply(.detected))
+    precondition(TutorContext(payment: payment).target?.contains("10元") == true)
+    var example = payment
+    example.enter("1")
+    precondition(example.canPay && !example.shouldGuideToPay)
+    example.enter("0")
+    precondition(example.formattedAmount == "10.00" && example.shouldGuideToPay)
+    precondition(example.apply(.pay) && example.step == .confirm)
     for key in ["delete", ".", ".", "0", "0", "7"] { payment.enter(key) }
     precondition(payment.amount == "0.00" && !payment.apply(.pay))
     payment.enter("delete")

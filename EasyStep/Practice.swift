@@ -167,9 +167,14 @@ enum Panel {
 
   func amountKey(_ key: String) {
     guard route == .payment, payment.step == .amount else { return }
-    let before = payment.canPay
+    let wasReady = payment.shouldGuideToPay
+    let couldPay = payment.canPay
     payment.enter(key)
-    if before != payment.canPay { guide() }
+    if (!wasReady && payment.shouldGuideToPay) || (couldPay && !payment.canPay) {
+      guide()
+    } else if wasReady && !payment.shouldGuideToPay {
+      invalidate()
+    }
   }
 
   func choose(_ topic: Topic, live: Bool = false) {

@@ -45,7 +45,7 @@ struct AmountPage: View {
               Color.white, in: UnevenRoundedRectangle(topLeadingRadius: 14, topTrailingRadius: 14))
           if !confirming {
             AmountKeyboard(
-              title: "付款", color: .wePay, enabled: payment.canPay,
+              title: "付款", color: .wePay, enabled: payment.canPay, highlighted: payment.shouldGuideToPay,
               onKey: app.amountKey, submit: { app.payStep(.pay) }
             )
             .transition(.move(edge: .bottom))
