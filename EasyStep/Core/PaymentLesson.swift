@@ -3,6 +3,7 @@ import Foundation
 /// Only the exercise state. No camera, accounts, payment credentials or payment provider.
 struct PaymentLesson {
   static let recipient = "海阔天空（**山）"
+  static let supermarketAmount = "32.5"
   enum Kind: String {
     case scan = "扫码付款"
     case code = "使用付款码付款"

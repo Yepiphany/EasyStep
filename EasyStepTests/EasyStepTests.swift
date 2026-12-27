@@ -402,6 +402,7 @@ import XCTest
     XCTAssertTrue(app.staticTexts["生活超市"].waitForExistence(timeout: 6))
     XCTAssertFalse(app.staticTexts["商家已扫码"].exists)
     XCTAssertFalse(app.images["Payee"].exists)
+    XCTAssertTrue(app.staticTexts["¥ 32.5"].exists)
     XCTAssertTrue(control("完成").isHittable)
     tap("完成")
     assertCompleted()
