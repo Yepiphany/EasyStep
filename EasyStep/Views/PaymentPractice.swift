@@ -90,8 +90,6 @@ struct PaymentPractice: View {
         Text("¥ \(app.payment.formattedAmount)").font(.system(size: 46, weight: .medium))
           .lineLimit(1).minimumScaleFactor(0.55).padding(.top, 26)
       } else {
-        Image(systemName: "storefront.fill").font(.system(size: 46))
-          .foregroundStyle(Color.wePay).accessibilityHidden(true)
         Text("生活超市").font(.system(size: 27, weight: .medium))
           .accessibilityIdentifier("paymentStore")
         Text("¥ \(PaymentLesson.supermarketAmount)")
