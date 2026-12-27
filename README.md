@@ -1,6 +1,6 @@
 # EasyStep · 小栗语音助手
 
-在 Xcode 中打开 `EasyStep.xcodeproj`，选择 **EasyStep** 和 iPhone 模拟器，以 Debug 运行。在线引导和问答使用阿里云百炼北京地域的 `qwen-audio-3.1-realtime-flash`，通过 WebSocket 连接。项目根目录的 `.env` 需包含 `QWEN_API_KEY`。该文件被 Git 忽略。旧的同济配置只供历史验证工具使用。
+在 Xcode 中打开 `EasyStep.xcodeproj`，选择 **EasyStep** 和 iPhone 模拟器，以 Debug 运行。在线引导和问答使用阿里云百炼北京地域的 `qwen-audio-3.1-realtime-flash`，通过 WebSocket 连接。项目根目录的 `.env` 需包含 `QWEN_API_KEY`。该文件被 Git 忽略。
 
 ## 练习入口
 
@@ -50,7 +50,7 @@
 
 未配置千问、凭证过期或断网时，在线引导和问答不可用。小栗会在头像旁说明连接异常，开启系统旁白时会朗读。您可以跟着高亮继续练习。持续异常时，同一次练习只自动提示一次。后续步骤仍会尝试连接，恢复后会继续引导。
 
-应用没有内置答复或预录引导。网页原型仅演示交互和按钮定位，未连接模型。
+应用没有内置答复或预录引导。
 
 ## 密钥与费用
 
