@@ -9,6 +9,10 @@ if len(sys.argv) != 3 or sys.argv[2] not in {"personal", "offline"}:
 root = Path(sys.argv[1])
 meta = plistlib.loads((root / "Info.plist").read_bytes())
 assert meta["CFBundleIdentifier"] == "org.easystep.selfpractice"
+for language, name in (("zh-Hans", "小栗"), ("zh-Hant", "小栗"), ("en", "EasyStep")):
+    strings = root / f"{language}.lproj" / "InfoPlist.strings"
+    localized = plistlib.loads(strings.read_bytes())
+    assert localized["CFBundleDisplayName"] == localized["CFBundleName"] == name
 for purpose in ("Camera", "Microphone", "Motion"):
     assert meta["NS" + purpose + "UsageDescription"]
 microphone = meta["NSMicrophoneUsageDescription"]
