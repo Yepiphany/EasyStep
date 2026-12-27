@@ -16,7 +16,7 @@ import Foundation
   }
   static func main() throws {
     let cases = try JSONDecoder().decode(
-      Cases.self, from: Data(contentsOf: URL(fileURLWithPath: "research/easystep-ai/cases.json")))
+      Cases.self, from: Data(contentsOf: URL(fileURLWithPath: "test-fixtures/cases.json")))
     var meter = Stability()
     var t = 0.0
     for (rate, label) in [(0.1, "手机转动较小"), (0.3, "手机略有转动"), (0.7, "手机正在转动")] {
@@ -29,11 +29,8 @@ import Foundation
     }
     precondition(meter.sample(x: 0, y: 0, z: 0, time: t + 1) == "测量中")
     print("Passed 4 synthetic motion checks.")
-    // Reuse the camera and completion traces from the original fixture.
-    let paths = cases.traces.filter {
-      ["front", "rear", "off_front", "off_rear", "done"].contains($0.expected.state)
-    }
-    for path in paths {
+    precondition(!cases.traces.isEmpty, "Missing lesson traces")
+    for path in cases.traces {
       var lesson = Lesson(path.task, live: true)
       var completions = 0
       for event in path.events {
@@ -51,7 +48,7 @@ import Foundation
       precondition(
         state == path.expected.state && completions == path.expected.settlements, path.id)
     }
-    print("Passed \(paths.count) lesson traces.")
+    print("Passed \(cases.traces.count) lesson traces.")
     for topic in [Topic.flip, .recover] {
       var practice = Lesson(topic)
       precondition(practice.target == (topic == .flip ? .flip : .camera))

@@ -61,7 +61,7 @@
 
 ## 验证
 
-- `python3 scripts/acceptance.py core` 检查教学状态、文本规则和千问事件处理。
+- `python3 scripts/acceptance.py core` 使用 [练习用例](test-fixtures/cases.json) 检查视频通话状态，并验证付款、红包、语音问答等核心逻辑。
 - `python3 scripts/acceptance.py offline` 运行不联网的模拟器测试。
 - `python3 scripts/acceptance.py online` 或 Xcode 的 **EasyStep-Online** 方案会触发在线引导，并发送临时合成的中文提问音频，检查千问语音与字幕。测试不用现场麦克风。
 - `python3 scripts/acceptance.py archive` 检查无密钥、无签名的 iPhone 归档。
